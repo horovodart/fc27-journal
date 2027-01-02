@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тактический журнал</title>
+<meta name="claude:search" content="Визуальный тактический журнал по матчам карьеры в EA FC 27. Вкладки по матчам, в каждом эпизоды со стоп-кадром и коротким клипом: поверх игры нарисовано, где ошибка в обороне или атаке и как сыграть правильно, рядом кнопки геймпада. Первый экран это план: что тренировать, за чем следить в матче и какие числа значат, что этап пройден. Отдельно сравнение привычек от матча к матчу и схемы развития атаки. Королевский синий и белый, как тренерский разбор.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a coach's board in königsblau. Left-aligned. One match on screen at a time.
+   Each episode is a picture to study with the explanation beside it (below it on a phone).
+   Single theme by choice: the page lives in the club's blue. */
+:root {
+  color-scheme: dark;
+  --blau: #004b9c;        /* königsblau, surfaces */
+  --blau-tief: #00295c;   /* page */
+  --blau-nacht: #001a3d;  /* wells behind media */
+  --kreide: #f5f8fc;      /* chalk white, text */
+  --kreide-leise: #b9cbe6;/* secondary text */
+  --fehler: #ff3b3b;      /* mistake */
+  --fehler-text: #ff9d9d; /* mistake, as text on blue */
+  --signal: #ffd400;      /* opponent, button presses */
+  --linie: rgba(245, 248, 252, .22);
+  --display: "Oswald", "Golos Text", "Segoe UI", Roboto, system-ui, "Arial Narrow", sans-serif;
+  --body: "Golos Text", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --bar-h: 56px;
+}
+* { box-sizing: border-box; }
+html { background: var(--blau-tief); scroll-padding-top: calc(var(--bar-h) + 12px); }
+body {
+  margin: 0; background: var(--blau-tief); color: var(--kreide);
+  font: 400 17px/1.5 var(--body);
+  -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 1360px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px); }
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: .01em; }
+p { margin: 0; }
+a { color: inherit; }
+img { max-width: 100%; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+button { font: 600 15px/1.2 var(--body); color: var(--kreide); background: transparent; border: 1.5px solid var(--kreide); border-radius: 4px; padding: 0 16px; min-height: 44px; cursor: pointer; }
+button:hover { background: var(--kreide); color: var(--blau-tief); }
+button[aria-pressed="true"] { background: var(--signal); border-color: var(--signal); color: #111; }
+button:disabled { opacity: .4; cursor: default; background: transparent; color: var(--kreide); }
+
+/* masthead */
+.mast { background: var(--blau); border-bottom: 4px solid var(--kreide); }
+.mast .wrap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 32px; padding-top: 12px; padding-bottom: 12px; }
+.mast h1 { font-size: 36px; line-height: 1; font-weight: 700; text-transform: uppercase; }
+.mast p { color: #d3e0f2; font-size: 15px; line-height: 1.3; }
+
+/* sticky bar: match tabs and the episode stepper */
+.bar { position: sticky; top: 0; z-index: 5; background: var(--blau-tief); border-bottom: 1px solid var(--linie); }
+.bar .wrap { display: flex; align-items: stretch; gap: 12px; min-height: var(--bar-h); }
+/* sections (plan, progress, attack) stay put; matches come after them: a scrolling strip on wide screens, a native list on phones */
+.secs { display: flex; gap: 4px; flex: none; margin-left: -10px; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; padding-left: 8px; border-left: 1px solid var(--linie); }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs a, .tabs span, .secs a { display: flex; flex-direction: column; justify-content: center; padding: 6px 10px; min-height: 44px; white-space: nowrap; text-decoration: none; border-bottom: 4px solid transparent; }
+.tabs b, .secs b { font: 600 18px/1.15 var(--display); }
+.tabs small, .secs small { font-size: 13px; line-height: 1.2; color: var(--kreide-leise); }
+.tabs a[aria-current="page"], .secs a[aria-current="page"] { border-bottom-color: var(--kreide); }
+.tabs a:hover b, .secs a:hover b { text-decoration: underline; }
+.tabs span b { color: var(--kreide-leise); }
+.tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent); padding-right: 22px; }
+.tabs.cut { -webkit-mask-image: linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); }
+.msel { display: none; align-items: center; flex: 1; min-width: 0; }
+.msel select { width: 100%; min-height: 44px; font: 600 17px/1.15 var(--display); color: var(--kreide); background: var(--blau-nacht); border: 1.5px solid var(--linie); border-radius: 4px; padding: 0 6px; }
+.msel.on select { border-color: var(--kreide); }
+.bar.over .msel { display: flex; flex: 0 0 142px; order: 2; }
+.bar.over .step { order: 3; }
+.step { display: flex; align-items: center; gap: 6px; flex: none; }
+.step[hidden] { display: none; }
+.step button { width: 44px; padding: 0; font-size: 22px; line-height: 1; }
+.step output { font: 600 16px/1 var(--display); font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: center; }
+.step a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--kreide); border-radius: 4px; font: 600 15px/1.2 var(--body); text-decoration: none; white-space: nowrap; }
+.step a[hidden] { display: none; }
+.step a:hover { background: var(--kreide); color: var(--blau-tief); }
+
+/* rules */
+.rules { padding: clamp(22px, 3vw, 36px) 0 0; }
+.rules-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 14px; }
+.rules h2 { font-size: clamp(24px, 3vw, 30px); }
+.rules ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--kreide); }
+.rules li { padding: 16px 24px 18px 0; display: flex; flex-direction: column; gap: 10px; }
+.rules li + li { padding-left: 24px; border-left: 1px solid var(--linie); }
+.rules h3 { font-size: 22px; line-height: 1.15; }
+.rules li p { color: var(--kreide-leise); font-size: 16px; }
+.rules .k { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 15px; }
+#rules-more { display: none; }
+
+/* gamepad keys */
+kbd { font: 700 15px/1 var(--body); display: inline-block; min-width: 34px; text-align: center; padding: 8px 9px; border-radius: 6px; background: var(--kreide); color: #06142b; box-shadow: 0 2px 0 #7f95b8; }
+.keys .was kbd { color: #ffd0d0; background: transparent; box-shadow: inset 0 0 0 2px var(--fehler); }
+kbd.no, .keys .was kbd.no { color: #ffb3b3; box-shadow: inset 0 0 0 2px var(--fehler);
+  background: linear-gradient(to top left, transparent 46%, var(--fehler) 46%, var(--fehler) 54%, transparent 54%); }
+
+/* match head */
+.match-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 48px; align-items: start; padding: clamp(18px, 2.4vw, 30px) 0 22px; border-bottom: 2px solid var(--kreide); }
+.match-head h2 { font-size: clamp(30px, 3.6vw, 46px); line-height: 1.05; }
+.match-head p { margin-top: 12px; color: var(--kreide-leise); max-width: 60ch; }
+.foldb { display: none; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
+.facts div { display: flex; flex-direction: column; gap: 4px; }
+.facts dt { font: 600 30px/1 var(--display); font-variant-numeric: tabular-nums; }
+.facts dd { margin: 0; font-size: 14px; line-height: 1.35; color: var(--kreide-leise); }
+
+/* episode strip */
+.strip { padding: 20px 0 4px; }
+.strip h3 { font: 500 15px/1.3 var(--body); color: var(--kreide-leise); letter-spacing: 0; margin-bottom: 10px; }
+.strip ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+@media (min-width: 760px) { .strip ul { grid-template-columns: repeat(var(--half, 5), minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .strip ul { grid-template-columns: repeat(var(--mid, 5), minmax(0, 230px)); } }
+@media (min-width: 1280px) { .strip ul { grid-template-columns: repeat(var(--cols, 8), minmax(0, 210px)); } }
+.strip button { display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: left; background: var(--blau-nacht); border-top: 4px solid var(--kreide); overflow: hidden; }
+.strip button.err { border-top-color: var(--fehler); }
+.strip button:hover { background: var(--blau); color: var(--kreide); }
+.strip img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: #0a2a12; }
+.strip .t { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; }
+.strip .t b { font: 600 20px/1 var(--display); font-variant-numeric: tabular-nums; }
+.strip .t span { font: 400 13.5px/1.3 var(--body); color: var(--kreide-leise); }
+
+/* legend */
+.lgd > summary { display: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 26px; padding: 18px 0 0; font-size: 14.5px; color: var(--kreide-leise); }
+.legend i { display: inline-block; width: 22px; height: 14px; border-radius: 50%; border: 3px solid; vertical-align: -2px; margin-right: 8px; }
+.legend .e { border-color: var(--fehler); }
+.legend .o { border-color: var(--kreide); }
+.legend .g { border-color: var(--signal); }
+.legend .x { width: 26px; height: 0; border-radius: 0; border-width: 3px 0 0 0; border-style: dashed; border-color: var(--signal); vertical-align: 4px; }
+
+.part { padding-top: 40px; }
+.part > h3 { font-size: clamp(28px, 3.4vw, 34px); text-transform: uppercase; }
+.part > p { color: var(--kreide-leise); max-width: 64ch; margin-top: 6px; }
+
+/* attack tab: top-down boards */
+.attack { padding: clamp(18px, 2.4vw, 30px) 0 10px; }
+.attack > h2 { font-size: clamp(28px, 3.4vw, 42px); line-height: 1.05; }
+.attack > .lead { color: var(--kreide-leise); max-width: 70ch; margin-top: 12px; }
+.attack > .facts { margin-top: 26px; padding-top: 18px; border-top: 2px solid var(--kreide); }
+.attack h3 { font-size: clamp(24px, 3vw, 30px); text-transform: uppercase; }
+.why { padding-top: 36px; }
+.why ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 32px; }
+.why li { border-left: 4px solid var(--fehler); padding-left: 14px; }
+.why h4 { font: 600 21px/1.2 var(--display); }
+.why p { color: var(--kreide-leise); margin-top: 6px; font-size: 16px; }
+.blegend { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 30px 0 0; font-size: 14.5px; color: var(--kreide-leise); }
+.blegend i { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: -3px; margin-right: 8px; }
+.blegend .own { background: var(--blau); box-shadow: 0 0 0 2px var(--kreide); }
+.blegend .opp { background: var(--signal); }
+.blegend .pass, .blegend .run, .blegend .bad, .blegend .block { width: 26px; height: 0; border-radius: 0; border-top: 3px solid var(--kreide); vertical-align: 4px; }
+.blegend .run { border-top-style: dashed; }
+.blegend .bad { border-top-color: var(--fehler); }
+.blegend .block { border-top-style: dashed; border-top-color: var(--signal); }
+.scheme { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 40px; padding: 34px 0 36px; border-bottom: 1px solid var(--linie); scroll-margin-top: calc(var(--bar-h) + 8px); }
+.scheme-head h3 { text-transform: none; font-size: clamp(26px, 3.2vw, 34px); line-height: 1.12; }
+.scheme-head p { color: var(--kreide-leise); margin-top: 6px; }
+.scheme-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+.scheme-head .n { font: 700 46px/0.9 var(--display); grid-row: 1 / span 2; }
+.scheme-head p { grid-column: 2; }
+.board-box { min-width: 0; background: var(--blau-nacht); align-self: start; }
+.board { display: block; width: 100%; height: auto; }
+.board .grass { fill: #166a3a; }
+.board .stripe { fill: #1a7743; }
+.board .lines * { fill: none; stroke: rgba(245, 248, 252, .7); stroke-width: 2; }
+.board .lines .dot { fill: rgba(245, 248, 252, .7); stroke: none; }
+.board .pl, .board .ball { transition: transform .7s cubic-bezier(.4, 0, .2, 1); }
+.board .own circle { fill: var(--blau); stroke: var(--kreide); stroke-width: 3; }
+.board .own text { fill: var(--kreide); font: 700 20px var(--body); text-anchor: middle; dominant-baseline: central; }
+.board .opp circle { fill: var(--signal); stroke: #10233f; stroke-width: 2.5; }
+.board .ball { fill: #fff; stroke: #10233f; stroke-width: 3; }
+.board .under { stroke: rgba(0, 20, 50, .55); stroke-width: 10; stroke-linecap: round; }
+.board .a-pass { stroke: var(--kreide); stroke-width: 5; stroke-linecap: round; }
+.board .a-run { stroke: var(--kreide); stroke-width: 4.5; stroke-dasharray: 11 10; }
+.board .a-bad { stroke: var(--fehler); stroke-width: 5; stroke-linecap: round; }
+.board .a-block { stroke: var(--signal); stroke-width: 4; stroke-dasharray: 10 9; }
+.board .h-pass, .board .h-run { fill: var(--kreide); stroke: rgba(0, 20, 50, .55); stroke-width: 1.5; }
+.board .h-bad { fill: var(--fehler); stroke: rgba(0, 20, 50, .55); stroke-width: 1.5; }
+.board .cross { stroke: var(--signal); stroke-width: 6; stroke-linecap: round; }
+.board .cross-u { stroke: rgba(0, 20, 50, .7); stroke-width: 11; stroke-linecap: round; }
+.board .chip rect { fill: var(--blau-nacht); stroke: var(--kreide); stroke-width: 1.5; }
+.board .chip.bad rect { stroke: var(--fehler); }
+.board .chip text { fill: var(--kreide); font: 700 21px var(--body); text-anchor: middle; dominant-baseline: central; }
+.board .zone { fill: rgba(245, 248, 252, .17); stroke: var(--kreide); stroke-width: 2; stroke-dasharray: 5 8; }
+.board .zone-t { fill: var(--kreide); font: 600 21px var(--body); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(0, 40, 20, .6); stroke-width: 5; }
+.play { display: flex; align-items: center; gap: 10px; padding: 10px; }
+.play output { flex: 1; text-align: center; font: 600 15px/1.2 var(--body); color: var(--kreide-leise); }
+.play .go { background: var(--kreide); color: var(--blau-tief); min-width: 120px; }
+.play .go:hover { background: var(--signal); border-color: var(--signal); color: #111; }
+.now { padding: 2px 12px 16px; }
+.now p { font-size: 17px; }
+.now .k { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; font-size: 15px; }
+.moves { list-style: none; margin: 0; padding: 0; display: none; counter-reset: mv; }
+.moves li { counter-increment: mv; }
+.moves button { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 12px; width: 100%; height: auto; min-height: 0; padding: 14px 12px 14px 0; border: 0; border-radius: 0; border-top: 1px solid var(--linie); text-align: left; font: 400 16.5px/1.45 var(--body); color: var(--kreide-leise); background: transparent; }
+.moves button::before { content: counter(mv); font: 700 28px/1 var(--display); color: var(--kreide-leise); text-align: center; }
+.moves button:hover { background: var(--blau); color: var(--kreide); }
+.moves li[aria-current="step"] button { color: var(--kreide); border-left: 4px solid var(--kreide); padding-left: 10px; background: var(--blau-nacht); }
+.moves li[aria-current="step"] button::before { color: var(--kreide); }
+.moves .k { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 15px; }
+.seen { margin-top: 18px; }
+.seen strong { display: block; font: 600 15px/1.3 var(--body); margin-bottom: 6px; }
+.seen ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.seen a { display: block; padding: 11px 0 11px 12px; border-left: 4px solid var(--fehler); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--linie); font-size: 15.5px; }
+.seen a.ok { border-left-color: var(--kreide); }
+.seen a.near { border-left-color: var(--linie); }
+.seen p { margin: 0 0 8px; font-size: 15.5px; color: var(--kreide-leise); }
+.seen a:hover { background: var(--blau); }
+.plan { padding: 34px 0 6px; }
+.plan p { max-width: 70ch; margin-top: 10px; }
+@media (min-width: 1000px) {
+  .scheme { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+  .scheme-head { grid-column: 1 / -1; }
+  .now { display: none; }
+  .moves { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { .board .pl, .board .ball { transition: none; } }
+
+/* zones: habits that repeat across all matches */
+.zones { padding: clamp(18px, 2.4vw, 30px) 0 10px; }
+.zones > h2 { font-size: clamp(28px, 3.4vw, 42px); line-height: 1.05; }
+.zones > .lead { color: var(--kreide-leise); max-width: 74ch; margin-top: 12px; }
+.zones .k { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 15px; }
+.zmain { margin-top: 20px; padding: 14px 18px 16px; background: var(--blau); border-left: 4px solid var(--signal); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 32px; align-items: center; }
+.zmain h3 { font-size: 22px; line-height: 1.15; grid-column: 1 / -1; }
+.zmain .k { font-size: 17px; }
+.zmain p { max-width: 62ch; }
+.zone { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 16px 40px; align-items: start; padding: 32px 0 34px; border-bottom: 1px solid var(--linie); }
+.zone-head { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+.zone-head .n { font: 700 46px/0.9 var(--display); grid-row: 1 / span 2; }
+.zone-head h3 { font-size: clamp(25px, 3vw, 34px); line-height: 1.12; }
+.zone-head p { color: var(--kreide-leise); margin-top: 4px; font-size: 15px; }
+.zpics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.zpics a { display: flex; flex-direction: column; background: var(--blau-nacht); border-top: 4px solid var(--fehler); text-decoration: none; }
+.zpics a.ok { border-top-color: var(--kreide); }
+.zpics a:hover { background: var(--blau); }
+.zpics img { display: block; width: 100%; height: auto; }
+.zpics b { padding: 10px 12px 0; font: 600 18px/1.15 var(--display); color: var(--fehler-text); }
+.zpics .ok b { color: var(--kreide); }
+.zpics span { padding: 4px 12px 12px; font-size: 14.5px; line-height: 1.35; }
+.zsay { display: grid; gap: 16px; min-width: 0; }
+.zsay h4 { font: 600 15px/1.3 var(--body); letter-spacing: 0; color: var(--kreide-leise); margin-bottom: 8px; }
+.zbars > div + div { margin-top: 12px; }
+.zbars p { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 0 10px; line-height: 1.25; }
+.zbars p b { font: 600 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+.zbars p small { font-size: 14px; color: var(--kreide-leise); min-width: 6.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.zbars i { display: block; height: 12px; margin-top: 6px; background: rgba(245, 248, 252, .12); border-radius: 0 4px 4px 0; }
+.zbars i i { margin: 0; background: var(--fehler); }
+.zbars .ok i i { background: var(--kreide); }
+.zms ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; max-width: 520px; }
+.zms li { display: grid; place-items: center; height: 28px; border-radius: 3px; border: 1px solid var(--linie); font: 600 14px/1 var(--display); color: var(--kreide-leise); }
+.zms li.on { background: #c8101e; border-color: #c8101e; color: #fff; }
+.zsay .extra { color: var(--kreide-leise); font-size: 15.5px; }
+.ztodo { padding-left: 16px; border-left: 4px solid var(--kreide); }
+.ztodo strong { display: block; font: 600 15px/1.3 var(--body); margin-bottom: 4px; }
+.ztodo .k { margin-top: 10px; }
+.zall { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--kreide); border-radius: 4px; font: 600 15px/1.2 var(--body); text-decoration: none; }
+.zall:hover { background: var(--kreide); color: var(--blau-tief); }
+.zrest { padding: 30px 0 10px; }
+.zrest h3 { font-size: clamp(22px, 2.6vw, 30px); }
+.zrest ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 28px; }
+.zrest li { border-left: 4px solid var(--kreide); padding-left: 14px; }
+.zrest h4 { font: 600 19px/1.2 var(--display); }
+.zrest p { color: var(--kreide-leise); margin-top: 4px; font-size: 15.5px; }
+@media (max-width: 1099px) { .zone { grid-template-columns: minmax(0, 1fr); } .zpics { max-width: 720px; } .zrest ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 759px) {
+  .zmain { grid-template-columns: minmax(0, 1fr); }
+  .zone { padding: 26px 0 28px; gap: 14px; }
+  .zone-head .n { font-size: 38px; }
+  .zpics { gap: 8px; }
+  .zpics b { padding: 8px 8px 0; font-size: 17px; }
+  .zpics span { padding: 3px 8px 10px; font-size: 13.5px; }
+  .zrest ul { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
+/* episode */
+.ep { display: flex; flex-direction: column; gap: 16px; padding: 30px 0 34px; border-bottom: 1px solid var(--linie); }
+.ep-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; }
+.clock { font: 700 46px/0.9 var(--display); font-variant-numeric: tabular-nums; }
+.ep h4 { font: 600 28px/1.12 var(--display); flex: 1 1 12em; max-width: 34em; }
+.ep-head .meta { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; margin-top: 6px; }
+.ep-head small { font: 400 14px/1.4 var(--body); color: var(--kreide-leise); white-space: nowrap; margin-left: auto; }
+.ep-head .tag { align-self: center; padding: 4px 10px; border: 1px solid var(--linie); border-left: 4px solid var(--fehler); font: 600 14px/1.2 var(--body); color: var(--kreide); white-space: nowrap; }
+.ep.ok .ep-head .tag { border-left-color: var(--kreide); }
+.ep-head a.th { position: relative; align-self: center; display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border: 1px solid var(--linie); border-radius: 16px; font: 500 14px/1.2 var(--body); color: var(--kreide); text-decoration: none; white-space: nowrap; }
+.ep-head a.th:hover { background: var(--blau); }
+.ep-head a.th::after { content: ""; position: absolute; inset: -7px 0; } /* 44 px to hit, 32 px to see */
+.ep-head .ths { display: contents; }
+.say .rest { display: none; }
+.ep.open .say .rest { display: inline; }
+.say .moreb { justify-self: start; grid-column: 1 / -1; }
+.backto { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 14px; border: 1.5px solid var(--kreide); border-radius: 4px; font: 600 15px/1.2 var(--body); text-decoration: none; }
+.backto:hover { background: var(--blau); }
+/* a new match opens with the habits of the current stage: was, now, target */
+.stagecheck { margin: 20px 0 0; padding: 14px 16px; background: var(--blau-nacht); border-left: 4px solid var(--kreide); max-width: 90ch; }
+.stagecheck h3 { font: 600 15px/1.3 var(--body); letter-spacing: 0; color: var(--kreide-leise); }
+.stagecheck ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.stagecheck li { padding: 6px 0; border-top: 1px solid var(--linie); display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; }
+.stagecheck li:first-child { border-top: 0; }
+.stagecheck b { font-weight: 600; }
+.stagecheck .v { font: 600 19px/1.1 var(--display); }
+.stagecheck .no { color: var(--fehler-text); font-weight: 600; }
+.stagecheck .yes { font-weight: 600; }
+.stagecheck .aim { color: var(--kreide-leise); }
+/* a set of episodes across matches: cards first, then the episodes themselves, one after another */
+.exs { padding-top: clamp(16px, 2.4vw, 30px); }
+.exs h2 { font-size: clamp(27px, 4vw, 46px); line-height: 1.05; }
+.exs > p { color: var(--kreide-leise); max-width: 70ch; margin-top: 8px; }
+.exs .others { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.exs .others a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--linie); border-radius: 22px; text-decoration: none; font-size: 15px; }
+.exs .others a[aria-current] { background: var(--kreide); color: var(--blau-tief); border-color: var(--kreide); }
+.exs > ol { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.exs > ol li a { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: start; height: 100%; padding: 0; background: var(--blau-nacht); border-left: 4px solid var(--fehler); text-decoration: none; }
+.exs > ol li a.ok { border-left-color: var(--kreide); }
+.exs > ol li a:hover { background: var(--blau); }
+.exs > ol li img { width: 112px; height: 100%; min-height: 84px; object-fit: cover; display: block; }
+.exs > ol li span { display: block; padding: 8px 10px 10px 0; font-size: 15px; line-height: 1.3; }
+.exs > ol li b { display: block; font: 600 15px/1.2 var(--display); margin-bottom: 3px; }
+.exs > ol li em { font-style: normal; color: var(--kreide-leise); font-size: 13px; display: block; margin-top: 4px; }
+.frm { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 0; font-size: 15px; color: var(--kreide-leise); }
+.frm b { font: 600 19px/1.2 var(--display); color: var(--kreide); }
+.frm a { display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; text-underline-offset: 3px; color: var(--kreide); }
+.exs .part { margin-top: 30px; border-top: 2px solid var(--kreide); padding-top: 22px; }
+.exs .ep { padding-top: 14px; gap: 10px; }
+.exs .ep .ep-grid { margin-top: 6px; }
+.setend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 22px 0 6px; font-size: 17px; }
+.allex { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 3px; margin-right: 16px; font-size: 15px; }
+.rows .allex { margin: 0; }
+.themes { padding: 22px 0 8px; }
+.themes summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; }
+.themes summary::before { content: '▸'; }
+.themes[open] summary::before { content: '▾'; }
+.themes summary h3 { font-size: clamp(22px, 3vw, 30px); text-transform: uppercase; }
+.themes dl { margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 28px; }
+.themes dt { font: 600 20px/1.2 var(--display); }
+.themes dd { margin: 4px 0 0; color: var(--kreide-leise); max-width: 60ch; }
+.ep-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 32px; align-items: start; }
+
+.media { background: var(--blau-nacht); min-width: 0; }
+.pic { display: block; position: relative; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: #0a2a12; cursor: zoom-in; }
+.pic:hover { background: #0a2a12; }
+.pic[hidden] { display: none; }
+.pic img, .media video { display: block; width: 100%; height: auto; }
+.media video { aspect-ratio: 16 / 9; background: #000; }
+.pic .hint { position: absolute; right: 8px; bottom: 8px; padding: 6px 10px; border-radius: 4px; background: rgba(0, 26, 61, .86); color: var(--kreide); font: 600 13px/1 var(--body); }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; }
+.ctl .go { background: var(--kreide); color: var(--blau-tief); display: inline-flex; align-items: center; gap: 10px; }
+.ctl .go::before { content: ""; border-left: 12px solid currentColor; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+.ctl .go:hover { background: var(--signal); border-color: var(--signal); color: #111; }
+.media:not(.playing) .when-playing, .media.playing .when-still { display: none; }
+.pressed { margin: 0; padding: 0 10px 10px; font-size: 14.5px; color: var(--signal); display: none; }
+.marks { list-style: none; margin: 0; padding: 2px 10px 12px; display: none; flex-direction: column; gap: 8px; }
+.marks li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 15.5px; line-height: 1.4; }
+.pin { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: 700 14px/1 var(--body); border: 2px solid var(--kreide); background: var(--blau); color: var(--kreide); }
+.pin.err { background: #c8101e; }
+.pin.opp { background: var(--signal); color: #00142d; border-color: #00142d; }
+.media figure { margin: 0; border-top: 1px solid var(--linie); }
+.media figcaption { padding: 10px 10px 12px; font-size: 14.5px; color: var(--kreide-leise); }
+
+.say { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; align-items: start; min-width: 0; }
+.did, .should { padding-left: 16px; border-left: 4px solid; }
+.did { border-color: var(--fehler); }
+.should { border-color: var(--kreide); }
+.ep.ok .did { border-color: var(--kreide); }
+.did strong, .should strong { display: block; font: 600 15px/1.3 var(--body); margin-bottom: 4px; }
+.did strong { color: var(--fehler-text); }
+.ep.ok .did strong { color: var(--kreide); }
+.did p, .should p { font-size: 16.5px; max-width: 60ch; }
+.keys { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 36px; }
+.keys div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 15px; }
+.keys em { font-style: normal; color: var(--kreide-leise); min-width: 3.4em; }
+
+/* plan: the first screen. What to train today, the two rules for the match, the numbers that mean "done". */
+.splan { padding: clamp(14px, 1.6vw, 22px) 0 10px; }
+.splan .goalline { display: flex; flex-wrap: wrap; gap: 2px 16px; justify-content: space-between; color: var(--kreide-leise); font-size: 14.5px; }
+.splan .finding { margin-top: 6px; font: 600 clamp(18px, 1.55vw, 22px)/1.3 var(--body); text-wrap: balance; }
+.splan details.goals { margin-top: 4px; font-size: 15px; }
+.splan details.goals summary { color: var(--kreide-leise); cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.splan details.goals summary::before { content: '▸'; }
+.splan details.goals[open] summary::before { content: '▾'; }
+.splan h2 small .upd { display: none; }
+.splan details.goals ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.splan details.goals a { display: block; padding: 10px 12px; border: 1px solid var(--linie); border-radius: 4px; text-decoration: none; }
+.splan details.goals a:hover { background: var(--blau); }
+.splan h2 { margin-top: 12px; font-size: clamp(27px, 3vw, 40px); line-height: 1.05; }
+.splan h2 small { display: block; font: 500 14.5px/1.3 var(--body); letter-spacing: 0; color: var(--kreide-leise); margin-bottom: 4px; }
+.pgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 12px; border-top: 2px solid var(--kreide); }
+.prules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.prules li { padding: 14px 24px 16px 0; }
+.prules li + li { padding-left: 24px; border-left: 1px solid var(--linie); }
+.prules h3 { font-size: clamp(20px, 2.2vw, 26px); line-height: 1.12; }
+.prules .k { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 15px; margin-top: 8px; }
+.prules .side, .drill .side { font: 600 12.5px/1 var(--body); padding: 5px 7px; border: 1.5px solid var(--kreide); border-radius: 3px; white-space: nowrap; }
+.prules p { color: var(--kreide-leise); font-size: 15.5px; margin-top: 8px; max-width: 68ch; }
+.pcols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 40px; border-top: 1px solid var(--linie); }
+.pcols h3 { font: 600 15px/1.3 var(--body); letter-spacing: 0; color: var(--kreide-leise); margin: 14px 0 6px; }
+.today ol { list-style: none; margin: 0; padding: 0; }
+.today button { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--linie); border-radius: 0; background: transparent; color: var(--kreide); text-align: left; font: 500 16.5px/1.25 var(--body); }
+.today button:hover { background: var(--blau); color: var(--kreide); }
+.today button b { flex: none; min-width: 3.4em; font: 600 16.5px/1.25 var(--display); }
+.today small, .count small { display: block; margin-top: 6px; color: var(--kreide-leise); font-size: 13.5px; }
+.count table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.count thead th:first-child { width: 46%; }
+.count thead th:last-child { width: 24%; }
+.count thead th { font: 500 13px/1.2 var(--body); color: var(--kreide-leise); text-align: left; padding: 0 8px 4px 0; }
+.count tbody th { font: 500 15.5px/1.25 var(--body); text-align: left; padding: 9px 8px 9px 0; border-top: 1px solid var(--linie); }
+.count td { padding: 9px 8px 9px 0; border-top: 1px solid var(--linie); font: 600 19px/1.15 var(--display); white-space: nowrap; }
+.count td span { font: 500 12.5px/1 var(--body); color: var(--kreide-leise); }
+.count td.over { color: var(--fehler-text); }
+.count td.over span { color: var(--fehler-text); }
+.splan .inmatch { margin-top: 18px; padding: 12px 14px; border-left: 4px solid var(--signal); background: var(--blau-nacht); max-width: 80ch; }
+.splan .passline { margin-top: 10px; color: var(--kreide-leise); max-width: 80ch; }
+.splan h3.block { font-size: clamp(22px, 2.6vw, 30px); margin: 34px 0 4px; }
+.drills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
+.drill { padding: 16px 16px 14px; background: var(--blau-nacht); border-top: 4px solid var(--kreide); scroll-margin-top: calc(var(--bar-h) + 12px); }
+.drill .meta { display: flex; align-items: center; gap: 10px; font: 600 15px/1 var(--display); }
+.drill h4 { font: 600 22px/1.15 var(--display); margin: 10px 0 8px; }
+.drill dl { margin: 0; }
+.drill dt { font: 600 13px/1.2 var(--body); color: var(--kreide-leise); margin-top: 10px; }
+.drill dd { margin: 2px 0 0; font-size: 15.5px; }
+.drill .menu { font-size: 14.5px; color: var(--kreide-leise); }
+.drill .menu b { color: var(--kreide); font-weight: 600; }
+.drill a { display: inline-block; margin-top: 12px; padding: 10px 0; text-underline-offset: 3px; }
+.drill .unsure { margin-top: 8px; font-size: 14px; color: var(--kreide-leise); border-top: 1px solid var(--linie); padding-top: 8px; }
+.before ul { margin: 8px 0 0; padding-left: 1.2em; max-width: 80ch; }
+.before li { margin-top: 6px; }
+details.queue { margin-top: 30px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
+details.queue summary, details.stage summary { cursor: pointer; padding: 14px 0; font: 600 19px/1.2 var(--display); }
+details.queue ol { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+details.queue li { padding: 12px 14px; background: var(--blau-nacht); }
+details.queue h4 { font: 600 20px/1.15 var(--display); margin-bottom: 6px; }
+details.queue p { font-size: 15px; margin-top: 6px; }
+details.queue p em { font-style: normal; color: var(--kreide-leise); }
+
+.pmore { display: none; margin-top: 10px; }
+@media (min-width: 1000px) {
+  .pgrid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .prules { grid-template-columns: minmax(0, 1fr); align-content: start; padding-right: 40px; }
+  .prules li, .prules li + li { padding: 14px 0 10px; border-left: 0; }
+  .prules li + li { border-top: 1px solid var(--linie); }
+  .pcols { grid-template-columns: minmax(0, 1fr); align-content: start; border-top: 0; border-left: 1px solid var(--linie); padding-left: 40px; }
+}
+/* small print folds away: how the numbers were counted, where the rules come from */
+.src { margin-top: 22px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
+.src summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; gap: 10px; font: 600 16px/1.2 var(--body); }
+.src summary::before { content: '▸'; }
+.src[open] summary::before { content: '▾'; }
+.src p, .progress .src p { margin: 0 0 14px; color: var(--kreide-leise); font-size: 15px; max-width: 80ch; }
+
+/* progress */
+.progress { padding: clamp(18px, 2.4vw, 30px) 0 10px; }
+.progress h2 { font-size: clamp(28px, 3.4vw, 42px); line-height: 1.05; }
+.progress > p { color: var(--kreide-leise); max-width: 70ch; margin-top: 12px; }
+.rows { list-style: none; margin: 22px 0 0; padding: 0; border-top: 2px solid var(--kreide); }
+.rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.1fr) 9em; gap: 8px 28px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--linie); }
+.rows h3 { font: 500 17px/1.3 var(--body); letter-spacing: 0; }
+.seq { display: grid; grid-auto-flow: column; grid-auto-columns: 62px; justify-content: start; align-items: end; max-width: 620px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; }
+.seq span { display: flex; flex-direction: column; gap: 3px; }
+.seq.cut { position: relative; }
+.seq.cut::before { content: '‹'; position: sticky; left: 0; z-index: 1; flex: none; width: 22px; margin-right: -22px; align-self: stretch; display: flex; align-items: center; font: 600 22px/1 var(--body); color: var(--kreide-leise); background: var(--blau-tief); }
+.seq small { font-size: 12.5px; line-height: 1; color: var(--kreide-leise); }
+.seq b { font: 600 21px/1.05 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rows .goal { font-size: 15px; color: var(--kreide-leise); }
+.rows .goal b { display: block; color: var(--kreide); font-weight: 500; }
+.rows h3 small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--kreide-leise); }
+.seq b.none { color: var(--kreide-leise); font-weight: 400; }
+.rows .plain .state, .rows .state:empty { display: none; }
+details.stage { border-bottom: 1px solid var(--linie); }
+details.stage[open] { border-bottom: 0; }
+details.stage summary small { font: 500 14px/1.2 var(--body); color: var(--kreide-leise); margin-left: 8px; }
+details.stage .rows { margin-top: 0; }
+.progress .stages { margin-top: 18px; border-top: 2px solid var(--kreide); }
+.progress .stages .rows { border-top: 1px solid var(--linie); }
+.rows .state { font: 600 15px/1.2 var(--body); padding: 7px 10px; border-radius: 4px; border: 1.5px solid var(--kreide); justify-self: start; }
+.rows .bad .state { border-color: var(--fehler); color: var(--fehler-text); }
+
+.note { padding: 40px 0; color: var(--kreide-leise); }
+.note h2 { font-size: 30px; color: var(--kreide); margin-bottom: 8px; }
+
+footer { padding: 34px 0 60px; color: var(--kreide-leise); font-size: 14.5px; }
+footer p { max-width: 78ch; }
+footer p + p { margin-top: 8px; }
+
+/* full-screen picture */
+dialog#zoom { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000d24; color: var(--kreide); }
+dialog#zoom:not([open]) { display: none; }
+dialog#zoom[open] { display: flex; flex-direction: column; }
+dialog#zoom::backdrop { background: #000d24; }
+.zbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--blau-tief); border-bottom: 1px solid var(--linie); }
+.zbar p { flex: 1; min-width: 0; font: 600 17px/1.2 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zscroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; display: grid; }
+.zscroll:has(img[data-wait])::before { content: 'Загружаю кадр'; position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: var(--kreide-leise); }
+.zscroll img { display: block; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.zscroll.big img { max-width: none; max-height: none; width: var(--zw, 1600px); height: auto; }
+
+/* wide screens: the picture and its explanation side by side, in one screen */
+@media (min-width: 1160px) {
+  .ep-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+  .say { grid-template-columns: minmax(0, 1fr); gap: 20px; position: sticky; top: calc(var(--bar-h) + 16px); }
+  .keys { flex-direction: column; gap: 10px; }
+}
+@media (max-width: 900px) {
+  .rules ol { grid-template-columns: minmax(0, 1fr); }
+  .rules li, .rules li + li { padding: 14px 0; border-left: 0; border-bottom: 1px solid var(--linie); gap: 8px; }
+  .rules h3 { font-size: 21px; }
+  .rules li p { display: none; }
+  .rules.open li p { display: block; }
+  #rules-more { display: inline-block; }
+  .prules, .pcols, .drills, details.queue ol { grid-template-columns: minmax(0, 1fr); }
+  .prules li, .prules li + li { padding: 11px 0 12px; border-left: 0; }
+  .prules li + li { border-top: 1px solid var(--linie); }
+}
+@media (max-width: 1159px) {
+  .match-head { grid-template-columns: minmax(0, 1fr); }
+  .rows li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
+  .rows h3 { grid-column: 1; }
+  .rows .state { grid-column: 2; grid-row: 1; justify-self: end; }
+  .rows .seq, .rows .goal { grid-column: 1 / -1; }
+}
+@media (max-width: 1159px) { .mast p { display: none; } }
+@media (max-width: 999px) {
+  .mast h1 { font-size: 28px; }
+  /* sections as short labels, matches in a native list */
+  .secs small, .tabs { display: none; }
+  .msel { display: flex; }
+}
+/* phone held sideways: the whole frame or clip fits the height, the bar scrolls away, the stepper floats */
+@media (max-height: 520px) and (orientation: landscape) {
+  .bar { position: static; }
+  html { scroll-padding-top: 8px; }
+  .pic { max-width: calc((100vh - 24px) * 4 / 3); margin-left: auto; margin-right: auto; }
+  .media video { max-width: calc((100vh - 24px) * 16 / 9); margin-left: auto; margin-right: auto; }
+  .step { position: fixed; right: 10px; bottom: 10px; z-index: 6; padding: 4px; background: var(--blau-nacht); border: 1px solid var(--linie); border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); }
+  body:has(.media.playing) .step { display: none; } /* it would lie on the buttons of the clip */
+}
+#view { scroll-margin-top: -12px; }
+/* phones and tablets: cropped picture with numbered pins, the labels listed under it */
+@media (max-width: 999px) {
+  .pressed { display: block; }
+  .marks { display: flex; }
+}
+/* phone */
+@media (max-width: 759px) {
+  body { font-size: 16px; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts dt { font-size: 28px; }
+  .strip ul { display: flex; overflow-x: auto; scroll-snap-type: x proximity; gap: 10px; margin: 0 calc(-1 * clamp(16px, 3vw, 40px)); padding: 0 clamp(16px, 3vw, 40px) 8px; scrollbar-width: thin; }
+  .strip li { flex: 0 0 142px; scroll-snap-align: start; min-width: 0; }
+  .clock { font-size: 38px; }
+  .ep h4 { font-size: 23px; flex-basis: 100%; order: 3; }
+  .ep-head .meta { order: 4; }
+  .ep { padding: 26px 0 30px; }
+  .media { margin: 0 calc(-1 * clamp(16px, 3vw, 40px)); }
+  .say { grid-template-columns: minmax(0, 1fr); }
+  /* long openings: the first sentences, the rest behind a button */
+  .folds .rest { display: none; }
+  .folds.open .rest { display: inline; }
+  .foldb { display: inline-block; margin-top: 12px; }
+  .lgd { margin-top: 14px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
+  .lgd > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; font: 600 16px/1.2 var(--body); }
+  .lgd > summary::before { content: '▸'; }
+  .lgd[open] > summary::before { content: '▾'; }
+  .lgd .legend { padding: 0 0 14px; flex-direction: column; }
+  .part { padding-top: 26px; }
+  .exs .others { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px; }
+  .exs .others a { flex: none; }
+  .frm { justify-content: space-between; }
+  .frm b { flex: 1 0 100%; }
+  .ctl button { flex: 1 1 auto; }
+  /* five matches fit the row; the arrow at the edge says older ones are one swipe to the left */
+  .seq { display: flex; flex-wrap: nowrap; gap: 0; max-width: none; overflow-x: auto; scrollbar-width: none; }
+  .seq::-webkit-scrollbar { display: none; }
+  .seq span { flex: 0 0 18.4%; min-width: 0; }
+  .mast .wrap { padding-top: 10px; padding-bottom: 8px; }
+  .mast h1 { font-size: 24px; }
+  .mast { border-bottom-width: 3px; }
+  .prules p { display: none; }
+  .splan.open .prules p { display: block; }
+  .prules .ax { display: none; }
+  .splan.open .prules .ax { display: block; }
+  .pmore { display: inline-block; }
+  .splan .finding { font-size: 17px; }
+  /* phones: rules, training and the three numbers must fit the first screen, so the list of goals moves below them */
+  .splan { display: flex; flex-direction: column; padding-top: 10px; }
+  .splan > * { order: 2; }
+  .splan > .goalline, .splan > .finding, .splan > h2, .splan > .pgrid { order: 0; }
+  .splan > details.goals { order: 1; margin-top: 8px; }
+  .splan .goalline span + span, .splan h2 small .two { display: none; }
+  .splan h2 small .upd { display: inline; }
+  .pcols h3 { margin: 10px 0 2px; }
+  .count tbody th, .count td { padding-top: 6px; padding-bottom: 6px; }
+  .count tbody th { font-size: 14.5px; }
+  .splan h2 { font-size: 27px; }
+  .seq b { font-size: 19px; }
+  .bar .wrap { gap: 6px; }
+  /* phone: the episode stepper floats at the bottom */
+  .secs a { padding: 6px 7px; }
+  .secs b { font-size: 17px; }
+  .step { position: fixed; right: 10px; bottom: 10px; z-index: 6; padding: 4px; background: var(--blau-nacht); border: 1px solid var(--linie); border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); }
+  .step output { display: block; min-width: 2.8em; font-size: 15px; }
+  footer { padding-bottom: 76px; }
+  .why ul { grid-template-columns: minmax(0, 1fr); }
+  .board-box { margin: 0 calc(-1 * clamp(16px, 3vw, 40px)); }
+  .scheme-head .n { font-size: 38px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap">
+    <h1>Тактический журнал</h1>
+    <p>Шальке 04, карьера, World Class. Твои матчи по кадрам: где ошибка и что нажать вместо неё.</p>
+  </div>
+</header>
+<nav class="bar" aria-label="Разделы и матчи">
+  <div class="wrap">
+    <div class="secs" id="secs"></div>
+    <label class="msel" id="mselbox"><span class="vh">Матч</span><select id="msel"></select></label>
+    <div class="tabs" id="tabs"></div>
+    <div class="step" id="step" hidden>
+      <a id="goback" href="#" hidden></a>
+      <button type="button" id="prev" aria-label="Предыдущий эпизод">‹</button>
+      <output id="pos" aria-live="off"></output>
+      <button type="button" id="next" aria-label="Следующий эпизод">›</button>
+    </div>
+  </div>
+</nav>
+<main class="wrap">
+  <section class="rules" id="rules" aria-labelledby="rules-h">
+    <div class="rules-head">
+      <h2 id="rules-h">Три правила на следующий матч</h2>
+      <button type="button" id="rules-more" aria-expanded="false" aria-controls="rule-list">Показать пояснения</button>
+    </div>
+    <ol id="rule-list"></ol>
+  </section>
+  <div id="view"></div>
+</main>
+<footer><div class="wrap">
+  <p>Нажатия считаны с экранного геймпада на каждом кадре записи, это точные данные. Позиции игроков видны на кадрах. Советы «как надо» это моя тренерская оценка эпизода, а не единственно верное решение.</p>
+  <p>Клип останавливается на три секунды в момент ошибки и показывает рисунок, потом эпизод доигрывается.</p>
+</div></footer>
+
+<dialog id="zoom" aria-labelledby="ztitle">
+  <div class="zbar">
+    <p id="ztitle"></p>
+    <button type="button" id="zfit" aria-pressed="false">Увеличить</button>
+    <button type="button" id="zclose">Закрыть</button>
+  </div>
+  <div class="zscroll" id="zscroll" tabindex="0"><img id="zimg" alt=""></div>
+</dialog>
+
+<script>
+/* Data arrives in two steps: data/journal.js calls JOURNAL.setup (rules, comparison, list of matches),
+   then the file of the match on screen, data/<id>.js, calls JOURNAL.add. */
+window.JOURNAL = {
+  base: null, matches: {}, waiting: {},
+  setup: function (b) { this.base = b; },
+  add: function (m) { this.matches[m.id] = m; if (this.waiting[m.id]) { this.waiting[m.id](m); delete this.waiting[m.id]; } }
+};
+</script>
+<script src="data/journal.js"></script>
+<script src="data/packs.js"></script>
+<script>
+(function () {
+  var J = window.JOURNAL, B = J.base;
+  var KEY = /^(R1|R2|L1|L2|□|△|○|✕|правый_стик)$/;
+  var view = document.getElementById('view');
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* no hanging one- and two-letter words, "матч 9" stays on one line */
+  function tidy(t) { return String(t).replace(/(^|[\s(«])([а-яёА-ЯЁ]{1,2}) (?=\S)/g, '$1$2\u00a0').replace(/([Мм]атч[а-я]*|[Ээ]тап[а-я]*) (?=\d)/g, '$1\u00a0').replace(/(\d)-(?=[а-я])/g, '$1-\u2060').replace(/(\d)–(?=\d)/g, '$1–\u2060'); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = tidy(text); return e; }
+  function keys(parent, str) {
+    var words = [];   // plain words stay together, so a preposition does not wrap away from its noun
+    function flush() { if (words.length) parent.appendChild(el('span', '', words.join(' '))); words = []; }
+    str.split(' ').forEach(function (tok) {
+      if (!tok) return;
+      var crossed = tok.charAt(0) === '!';
+      if (crossed) tok = tok.slice(1);
+      if (KEY.test(tok)) {
+        flush();
+        var k = el('kbd', crossed ? 'no' : '');
+        if (crossed) k.appendChild(el('span', 'vh', 'не нажимать '));
+        k.appendChild(document.createTextNode(tok.replace(/_/g, ' ')));
+        parent.appendChild(k);
+      } else if (/^[→+]$/.test(tok)) { flush(); parent.appendChild(el('span', '', tok)); }
+      else words.push(tok.replace(/_/g, ' '));
+    });
+    flush();
+  }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  /* The first sentences and the rest. A very short opener ("Счёт 0:0.") takes the next sentence with it. */
+  function lead(text, min) {
+    var parts = String(text || '').match(/[^.!?]+[.!?]+(?=\s+[А-ЯЁA-Z«△□○✕]|\s*$)\s*/g) || [String(text || '')];
+    if (parts.join('').replace(/\s+/g, '').length !== String(text || '').replace(/\s+/g, '').length) return [String(text || ''), ''];
+    var head = parts.shift() || '';
+    while (parts.length && head.trim().length < (min || 45)) head += parts.shift();
+    return [head.trim(), parts.join('').trim()];
+  }
+  /* A long opening paragraph: whole on a wide screen, on a phone the first sentences and a button. */
+  function foldPara(parent, cls, text) {
+    var p = el('p', cls), x = lead(text, 110);
+    p.appendChild(document.createTextNode(tidy(x[0]))); parent.appendChild(p);
+    if (x[1].length < 60) { if (x[1]) p.appendChild(document.createTextNode(' ' + tidy(x[1]))); return; }
+    p.classList.add('folds'); p.appendChild(el('span', 'rest', ' ' + x[1]));
+    var b = el('button', 'foldb', 'Подробнее'); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', function () { var on = p.classList.toggle('open'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Короче' : 'Подробнее'; });
+    parent.appendChild(b);
+  }
+  function source(title, text) { var d = el('details', 'src'); d.appendChild(el('summary', '', title)); d.appendChild(el('p', '', text)); return d; }
+
+  // the old "three rules" block is shown only when the data has no plan
+  var rl = document.getElementById('rule-list');
+  if (B.plan) document.getElementById('rules').remove();
+  (B.plan ? [] : (B.rules || [])).forEach(function (r) {
+    var li = el('li');
+    li.appendChild(el('h3', '', r.title));
+    var k = el('div', 'k'); keys(k, r.keys); li.appendChild(k);
+    li.appendChild(el('p', '', r.text));
+    rl.appendChild(li);
+  });
+  var more = document.getElementById('rules-more');
+  if (more) more.addEventListener('click', function () {
+    var on = more.getAttribute('aria-expanded') !== 'true';
+    more.setAttribute('aria-expanded', String(on));
+    document.getElementById('rules').classList.toggle('open', on);
+    more.textContent = on ? 'Скрыть пояснения' : 'Показать пояснения';
+  });
+
+  // bar: sections first, then every match, newest first. A match listed twice (once as pending, once as ready) counts once, the ready entry wins.
+  var tabs = document.getElementById('tabs'), secbox = document.getElementById('secs');
+  var msel = document.getElementById('msel'), mselbox = document.getElementById('mselbox');
+  var byId = {}, order = [];
+  B.matches.forEach(function (m) {
+    if (!byId[m.id]) order.push(m.id);
+    if (!byId[m.id] || m.status === 'ready') byId[m.id] = m;
+  });
+  function num(m) { var n = parseInt(String(m.id).replace(/\D/g, ''), 10); return isNaN(n) ? 0 : n; }
+  var all = order.map(function (id) { return byId[id]; }).sort(function (a, b) { return num(b) - num(a); });
+  var ready = all.filter(function (m) { return m.status === 'ready'; });
+  var SECS = [['zones', 'Зоны', 'новое по всем матчам'], ['progress', 'Прогресс', 'от матча к матчу'], ['attack', 'Атака', 'схемы сверху']];
+  if (B.plan) SECS.unshift(['plan', 'План', 'что тренировать']);
+  // the first view is the default one: the plan when there is one, otherwise the newest match
+  var views = (B.plan ? ['plan'] : []).concat(ready.map(function (m) { return m.id; }), ['zones', 'progress', 'attack', 'ex']);
+  function tab(box, id, label, title, on) {
+    var t = el(on ? 'a' : 'span');
+    if (on) { t.href = '#' + id; t.dataset.view = id; }
+    t.appendChild(el('b', '', label)); t.appendChild(el('small', '', title));
+    box.appendChild(t);
+  }
+  SECS.forEach(function (x) { tab(secbox, x[0], x[1], x[2], true); });
+  var bar = document.querySelector('.bar'), ph = el('option', '', 'Матчи'); ph.value = ''; msel.appendChild(ph);
+  all.forEach(function (m) {
+    var on = m.status === 'ready';
+    tab(tabs, m.id, m.label, on ? m.title.replace(/^Шальке\s+/, '') : 'в работе', on);
+    var o = el('option', '', m.label + '\u2003' + (on ? m.title.replace(/^Шальке\s+/, '') : 'в работе')); o.value = m.id; o.disabled = !on; msel.appendChild(o);
+  });
+  msel.addEventListener('change', function () { var to = msel.value; if (bar.classList.contains('over')) msel.value = ''; if (to) location.hash = '#' + to; });
+  // wide screens: when the strip of matches does not fit, the list of all matches appears next to it
+  function cutMark(q) { q.classList.toggle('cut', q.scrollLeft > 2); }   // something is hidden to the left: fade that edge
+  tabs.addEventListener('scroll', function () { cutMark(tabs); }, { passive: true });
+  function fitBar() {
+    bar.classList.remove('over');
+    var wide = tabs.offsetWidth > 0, over = wide && tabs.scrollWidth > tabs.clientWidth + 2;
+    bar.classList.toggle('over', over); ph.textContent = wide ? 'Все матчи' : 'Матчи';
+    msel.value = !wide && byId[current()] ? current() : '';
+    var on = tabs.querySelector('[aria-current]'), at = on ? on.offsetLeft - tabs.offsetLeft : 0;
+    tabs.scrollLeft = on && at + on.offsetWidth > tabs.clientWidth - 30 ? at - 30 : 0;
+    cutMark(tabs);
+  }
+
+  /* Stills. An artifact holds at most 512 files, so there the stills travel packed: packs/<part>.js carries several of them,
+     data/packs.js says which part holds which (both written by scripts/pack.py). A still that is not listed comes from stills/ as a plain file,
+     and so does one whose part does not load. The phone app lists none. */
+  var PACKS = window.PACKS || {}, partOf = {}, STILLS = window.STILLS = {}, asked = {}, waiting = [];
+  Object.keys(PACKS).forEach(function (p) { PACKS[p].forEach(function (n) { partOf[n] = p; }); });
+  var watch = window.IntersectionObserver ? new IntersectionObserver(function (es) {
+    es.forEach(function (x) { if (x.isIntersecting && x.target.dataset.wait) part(partOf[x.target.dataset.wait]); });
+  }, { rootMargin: '1400px 0px' }) : null;
+  function plain(n) { return 'stills/' + n.replace(/_t\.jpg$/, '_m.jpg'); }
+  function part(p, again) {
+    if (asked[p] && !again) return; asked[p] = true;
+    var sc = document.createElement('script'); sc.src = 'packs/' + p + '.js' + (again ? '?again' : '');
+    sc.onload = function () { fill(p, true); };
+    sc.onerror = function () { sc.remove(); if (again) { asked[p] = false; fill(p, false); } else setTimeout(function () { part(p, true); }, 1200); };
+    document.head.appendChild(sc);
+  }
+  function fill(p, ok) {
+    waiting = waiting.filter(function (img) {
+      var n = img.dataset.wait;
+      if (partOf[n] === p) { showPic(img, ok && STILLS[n] || plain(n)); return false; }
+      if (img.isConnected) return true;
+      if (watch) watch.unobserve(img); return false;   // the screen has changed since
+    });
+  }
+  function showPic(img, src) { delete img.dataset.wait; if (watch) watch.unobserve(img); img.src = src; }
+  /* Puts still n into img; until its part is here, an empty picture of the same size keeps the place. */
+  function put(img, n, size, now) {
+    waiting = waiting.filter(function (x) { return x !== img; }); delete img.dataset.wait;
+    if (!partOf[n] || STILLS[n]) { showPic(img, STILLS[n] || plain(n)); return; }
+    img.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='" + size[0] + "' height='" + size[1] + "'/%3E";
+    img.dataset.wait = n; waiting.push(img);
+    if (now || !watch) part(partOf[n]); else watch.observe(img);
+  }
+  function small(st) { return { n: st.id + (partOf[st.id + '_t.jpg'] ? '_t' : st.mob ? '_m' : '') + '.jpg', size: st.mob || st.size }; }   // for the strip and the cards
+  /* The phone still or the full one, whichever fits the window now. */
+  var narrow = window.matchMedia('(max-width: 999px)');
+  function fit(img) { var st = img._st, m = narrow.matches && st.mob, z = m ? st.mob : st.size; img.width = z[0]; img.height = z[1]; put(img, st.id + (m ? '_m' : '') + '.jpg', z, img._now); }
+  if (narrow.addEventListener) narrow.addEventListener('change', function () { Array.prototype.forEach.call(document.querySelectorAll('#view .pic img'), function (img) { if (img._st) fit(img); }); });
+
+  // full-screen picture
+  var dlg = document.getElementById('zoom'), zs = document.getElementById('zscroll'), zi = document.getElementById('zimg'), zf = document.getElementById('zfit');
+  var zFocus = [0.5, 0.5];
+  function zBig(on) {
+    zs.classList.toggle('big', on);
+    zf.setAttribute('aria-pressed', String(on));
+    zf.textContent = on ? 'Весь кадр' : 'Увеличить';
+    if (on) {
+      var w = window.innerWidth < 1000 ? 1100 : 1600;
+      zs.style.setProperty('--zw', w + 'px');
+      var h = w * 9 / 16;
+      zs.scrollLeft = Math.max(0, zFocus[0] * w - zs.clientWidth / 2);
+      zs.scrollTop = Math.max(0, zFocus[1] * h - zs.clientHeight / 2);
+    }
+  }
+  function openZoom(st, title) {
+    zi.alt = 'Кадр с рисунками: ' + title; zi.width = st.size[0]; zi.height = st.size[1];
+    put(zi, st.id + '.jpg', st.size, true);
+    zFocus = st.focus || [0.5, 0.5];
+    document.getElementById('ztitle').textContent = title;
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    zBig(window.innerWidth < 1500);
+  }
+  function closeZoom() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+  zf.addEventListener('click', function () { zBig(zf.getAttribute('aria-pressed') !== 'true'); });
+  document.getElementById('zclose').addEventListener('click', closeZoom);
+
+  // episode stepper
+  var eps = [], cur = -1;
+  var step = document.getElementById('step'), pos = document.getElementById('pos');
+  var prev = document.getElementById('prev'), next = document.getElementById('next');
+  function barH() { return document.querySelector('.bar').offsetHeight; }
+  function track() {
+    var line = barH() + window.innerHeight * 0.3, i, c = -1;
+    for (i = 0; i < eps.length; i++) if (eps[i].getBoundingClientRect().top <= line) c = i;
+    cur = c;
+    pos.textContent = (c < 0 ? '–' : c + 1) + ' / ' + eps.length;
+    prev.disabled = c <= 0; next.disabled = c >= eps.length - 1;
+  }
+  function go(i) { if (eps[i]) eps[i].scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); }
+  prev.addEventListener('click', function () { go(cur - 1); });
+  next.addEventListener('click', function () { go(cur + 1); });
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking || !eps.length) return; ticking = true;
+    requestAnimationFrame(function () { ticking = false; track(); });
+  }, { passive: true });
+
+  function figure(st, title, first) {
+    var frag = document.createDocumentFragment();
+    var b = el('button', 'pic'); b.type = 'button'; b.setAttribute('aria-label', 'Открыть кадр крупно: ' + title);
+    var pic = el('picture');
+    var packed = partOf[st.id + '.jpg'];
+    if (st.mob && !packed) { var s = el('source'); s.media = '(max-width: 999px)'; s.srcset = 'stills/' + st.id + '_m.jpg'; s.width = st.mob[0]; s.height = st.mob[1]; pic.appendChild(s); }
+    var img = el('img'); img.alt = 'Стоп-кадр: ' + title; img.decoding = 'async';
+    if (packed) { img._st = st; img._now = first; fit(img); }
+    else { if (!first) img.loading = 'lazy'; img.width = st.size[0]; img.height = st.size[1]; img.src = 'stills/' + st.id + '.jpg'; }
+    pic.appendChild(img); b.appendChild(pic); b.appendChild(el('span', 'hint', 'Крупнее'));
+    b.addEventListener('click', function () { openZoom(st, title); });
+    frag.appendChild(b);
+    return frag;
+  }
+  function under(st) {
+    var frag = document.createDocumentFragment();
+    if (st.pressed) frag.appendChild(el('p', 'pressed', cap(st.pressed)));
+    if (st.marks && st.marks.length) {
+      var ol = el('ol', 'marks');
+      st.marks.forEach(function (m) { var li = el('li'); li.appendChild(el('b', 'pin ' + m.kind, String(m.n))); li.appendChild(el('span', '', m.text)); ol.appendChild(li); });
+      frag.appendChild(ol);
+    }
+    return frag;
+  }
+
+  function episode(e, first, theme, inSet) {
+    var ep = el('article', 'ep ' + e.kind); ep.id = 'ep-' + e.id.replace(/_/g, '-');
+    var head = el('div', 'ep-head');
+    head.appendChild(el('div', 'clock', e.clock));
+    head.appendChild(el('h4', '', e.title));
+    head.appendChild(el('small', '', 'на записи ' + e.video));
+    var meta = el('div', 'meta');
+    if (theme) meta.appendChild(el('span', 'tag', theme));
+    var rl = [].concat(e.rule || []).filter(function (r) { return B.themes && B.themes[r] && r !== inSet; });
+    if (rl.length) {
+      var ths = el('span', 'ths');
+      rl.forEach(function (r) { var a = el('a', 'th', B.themes[r].label); a.href = '#ex:' + r; a.title = B.themes[r].all; ths.appendChild(a); });
+      meta.appendChild(ths);
+    }
+    if (meta.firstChild) head.appendChild(meta);
+    ep.appendChild(head);
+    var grid = el('div', 'ep-grid');
+    var media = el('div', 'media');
+    var main = e.stills[0];
+    var stage = el('div', 'stage'); stage.appendChild(figure(main, e.title, first)); media.appendChild(stage);
+    if (e.clip) {
+      var ctl = el('div', 'ctl');
+      var play = el('button', 'go when-still', 'Смотреть эпизод'); play.type = 'button';
+      var slow = el('button', 'when-playing', 'Замедлить вдвое'); slow.type = 'button'; slow.setAttribute('aria-pressed', 'false');
+      var back = el('button', 'when-playing', 'Вернуть стоп-кадр'); back.type = 'button';
+      var v = null;
+      function rate() { if (v) v.playbackRate = slow.getAttribute('aria-pressed') === 'true' ? 0.5 : 1; }
+      play.addEventListener('click', function () {
+        v = el('video'); v.controls = true; v.playsInline = true; v.muted = true; v.src = 'clips/' + e.id + '.mp4';
+        v.setAttribute('aria-label', 'Клип эпизода: ' + e.title);
+        v.addEventListener('play', rate);
+        stage.firstChild.hidden = true; stage.appendChild(v); media.classList.add('playing');
+        var p = v.play(); if (p && p.catch) p.catch(function () {});
+        slow.focus({ preventScroll: true });
+        var pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, box = stage.getBoundingClientRect();
+        if (box.top < pad - 4) stage.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });   // the button is under the picture: bring the clip back into view
+      });
+      slow.addEventListener('click', function () { slow.setAttribute('aria-pressed', String(slow.getAttribute('aria-pressed') !== 'true')); rate(); });
+      back.addEventListener('click', function () {
+        if (v) { v.pause(); v.remove(); v = null; }
+        stage.firstChild.hidden = false; media.classList.remove('playing'); play.focus();
+      });
+      ctl.appendChild(play); ctl.appendChild(slow); ctl.appendChild(back); media.appendChild(ctl);
+    }
+    media.appendChild(under(main));
+    e.stills.slice(1).forEach(function (st) {
+      var fig = el('figure');
+      fig.appendChild(figure(st, st.caption || e.title, false));
+      if (st.caption) fig.appendChild(el('figcaption', '', st.caption));
+      fig.appendChild(under(st));
+      media.appendChild(fig);
+    });
+    grid.appendChild(media);
+
+    var say = el('div', 'say');
+    /* The first sentences in view, the rest behind "Подробнее". */
+    var hasRest = false;
+    function block(cls, label, text) {
+      var d = el('div', cls); d.appendChild(el('strong', '', label));
+      var parts = lead(text), p = el('p', '', parts[0]);
+      if (parts[1]) { p.appendChild(el('span', 'rest', ' ' + parts[1])); hasRest = true; }
+      d.appendChild(p); say.appendChild(d);
+    }
+    block('did', e.kind === 'ok' ? 'Что ты сделал' : 'Что ты сделал не так', e.did);
+    block('should', e.kind === 'ok' ? 'Что из этого взять' : 'Как надо', e.should);
+    if (e.was || e.need) {
+      var ks = el('div', 'keys');
+      if (e.was) { var w = el('div', 'was'); w.appendChild(el('em', '', 'Было')); keys(w, e.was); ks.appendChild(w); }
+      if (e.need) { var n = el('div', 'need'); n.appendChild(el('em', '', e.was ? 'Надо' : 'Кнопки')); keys(n, e.need); ks.appendChild(n); }
+      say.appendChild(ks);
+    }
+    if (hasRest) {
+      var mb = el('button', 'moreb', 'Подробнее'); mb.type = 'button'; mb.setAttribute('aria-expanded', 'false');
+      mb.addEventListener('click', function () { var on = !ep.classList.contains('open'); ep.classList.toggle('open', on); mb.setAttribute('aria-expanded', String(on)); mb.textContent = on ? 'Короче' : 'Подробнее'; });
+      say.appendChild(mb);
+    }
+    grid.appendChild(say);
+    ep.appendChild(grid);
+    return ep;
+  }
+
+  function secs(t) {
+    var p = String(t || '').split(':'), v = 0, i;
+    for (i = 0; i < p.length; i++) v = v * 60 + (parseFloat(p[i]) || 0);
+    return v;
+  }
+
+  function renderMatch(m) {
+    view.textContent = '';
+    var sec = el('section', 'match');
+    var head = el('header', 'match-head');
+    var left = el('div'); left.appendChild(el('h2', '', m.title)); foldPara(left, '', m.summary); head.appendChild(left);
+    var dl = el('dl', 'facts');
+    m.facts.forEach(function (f) { var d = el('div'); d.appendChild(el('dt', '', f[0])); d.appendChild(el('dd', '', f[1])); dl.appendChild(d); });
+    var right = el('div', 'sum'); right.appendChild(dl);
+    var sc = stageCheck(m); if (sc) right.appendChild(sc);
+    head.appendChild(right); sec.appendChild(head);
+    var th = el('details', 'themes'); th.open = !window.matchMedia('(max-width: 759px)').matches;
+    var ths = el('summary'); ths.appendChild(el('h3', '', 'Итог по темам')); th.appendChild(ths);
+    var tdl = el('dl');
+    m.sections.forEach(function (s) {
+      if (!s.lead) return;
+      var d = el('div'); d.appendChild(el('dt', '', s.title)); d.appendChild(el('dd', '', s.lead)); tdl.appendChild(d);
+    });
+    th.appendChild(tdl);
+
+    /* Episodes are shown in match order (by time on the recording), whatever section they sit in in the data.
+       The section title becomes a tag on the episode; section leads go to the summary under the episodes. */
+    var order = [];
+    m.sections.forEach(function (s) { s.episodes.forEach(function (e) { order.push({ e: e, s: s, i: order.length }); }); });
+    order.sort(function (a, b) { return (secs(a.e.video) - secs(b.e.video)) || (a.i - b.i); });
+    var all = order.map(function (o) { return o.e; });
+    var strip = el('nav', 'strip'); strip.setAttribute('aria-label', 'Эпизоды матча');
+    strip.appendChild(el('h3', '', 'Эпизодов: ' + all.length + ', идут по ходу матча. Красная полоса: ошибка, белая: так и надо.'));
+    var ul = el('ul'); ul.style.setProperty('--cols', all.length <= 9 ? Math.max(all.length, 5) : Math.ceil(all.length / 2)); ul.style.setProperty('--half', all.length <= 5 ? all.length : Math.ceil(all.length / 2)); ul.style.setProperty('--mid', all.length <= 8 ? Math.max(all.length, 5) : Math.ceil(all.length / 2));
+    all.forEach(function (e, i) {
+      var li = el('li'); var b = el('button', e.kind); b.type = 'button';
+      var st = e.stills[0], th1 = small(st), img = el('img'); img.alt = ''; img.decoding = 'async'; put(img, th1.n, th1.size, true);
+      if (st.mob) { img.width = st.mob[0]; img.height = st.mob[1]; }
+      b.appendChild(img);
+      var t = el('span', 't'); t.appendChild(el('b', '', e.clock)); t.appendChild(el('span', '', e.title)); b.appendChild(t);
+      b.addEventListener('click', function () { go(i); });
+      li.appendChild(b); ul.appendChild(li);
+    });
+    strip.appendChild(ul); sec.appendChild(strip);
+    if (tdl.children.length) sec.appendChild(th);
+
+    var lg = el('div', 'legend'); lg.setAttribute('aria-label', 'Как читать рисунки');
+    [['e', 'красным: что ты сделал'], ['o', 'белым и синим: как надо'], ['g', 'жёлтым: соперник и то, что нажато на геймпаде'], ['x', 'жёлтый пунктир с крестом: этот пас закрыт соперником']].forEach(function (x) {
+      var s = el('span'); s.appendChild(el('i', x[0])); s.appendChild(document.createTextNode(x[1])); lg.appendChild(s);
+    });
+    var lgd = el('details', 'lgd'); lgd.open = !window.matchMedia('(max-width: 759px)').matches;
+    lgd.appendChild(el('summary', '', 'Что значат цвета на рисунках')); lgd.appendChild(lg); sec.appendChild(lgd);
+
+    var part = el('section', 'part');
+    part.appendChild(el('h3', '', 'По ходу матча'));
+    order.forEach(function (o, i) { part.appendChild(episode(o.e, i === 0, o.s.title)); });
+    sec.appendChild(part);
+
+    view.appendChild(sec);
+    eps = Array.prototype.slice.call(view.querySelectorAll('.ep'));
+    step.hidden = !eps.length;
+  }
+
+  /* Habits of the current stage for a match played after the baseline: was, now, target, counted or not. */
+  function stageCheck(m) {
+    var t = B.trend, P = B.plan; if (!t || !P) return null;
+    var i = t.cols.indexOf(m.label); if (i < (t.baseline || 0) || i < 1) return null;
+    var rows = t.rows.filter(function (r) { return r.stage === P.stage && r.goal && r.vals[i] != null && r.vals[i] !== ''; });
+    if (!rows.length) return null;
+    var box = el('section', 'stagecheck'); box.appendChild(el('h3', '', 'Привычки этапа ' + P.stage + ' в этом матче'));
+    var ul = el('ul');
+    rows.forEach(function (r) {
+      var li = el('li'); li.appendChild(el('b', '', r.name + ':'));
+      var prev = r.vals[i - 1], vv = el('span');
+      if (prev != null && prev !== '') { vv.appendChild(document.createTextNode('было ')); vv.appendChild(el('span', 'v', prev)); vv.appendChild(document.createTextNode(', стало ')); }
+      vv.appendChild(el('span', 'v', r.vals[i])); li.appendChild(vv);
+      li.appendChild(el('span', 'aim', 'цель: ' + r.goal));
+      var ok = r.ok ? r.ok[i] : null;
+      if (ok === true) li.appendChild(el('span', 'yes', '✓ засчитано')); else if (ok === false) li.appendChild(el('span', 'no', 'не засчитано'));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    return box;
+  }
+
+  function load(id, cb) {
+    if (J.matches[id]) { cb(J.matches[id]); return; }
+    var prev = J.waiting[id];
+    J.waiting[id] = function (m) { if (prev) prev(m); cb(m); };
+    if (prev) return;
+    var sc = document.createElement('script'); sc.src = 'data/' + id + '.js';
+    sc.onerror = function () { delete J.waiting[id]; cb(null); };
+    document.head.appendChild(sc);
+  }
+  /* A set: episodes of several matches picked by one idea. Three kinds: the goals of the plan's main finding ("goals"),
+     every episode with one theme (the theme id), the examples of one attack scheme ("a-" + scheme id).
+     The page #ex:<set> shows the cards and, under them, the episodes one after another; #ex:<set>:<episode> opens it at that episode.
+     Scrolling and the stepper stay inside the set. */
+  function setOf(key) {
+    var P = B.plan || {}, T = B.themes || {};
+    if (key === 'goals' && P.finding_eps && P.finding_eps.length) return { name: 'Голы', title: 'Голы после твоей потери', lead: P.finding, refs: P.finding_eps.map(function (x) { return x[1]; }) };
+    if (T[key]) return { name: T[key].label, title: T[key].all, lead: T[key].lead, theme: true, zone: T[key].zone };
+    var A = J.matches.attack, hit = null;
+    if (/^a-/.test(key || '') && A) A.schemes.forEach(function (sc, i) {
+      if ('a-' + sc.id !== key || !sc.seen || !sc.seen.length) return;
+      hit = { name: 'Схема ' + (i + 1), title: sc.title, lead: sc.seen_note || 'Твои моменты к этой схеме из «Атаки».', refs: [], near: {} };
+      sc.seen.forEach(function (x) { hit.refs.push(x[2]); hit.near[x[2]] = x[0] === 'near'; });
+    });
+    return hit;
+  }
+  function renderSet(key, cb) {
+    note('Собираю подборку', 'Секунду.');
+    var need = ready.map(function (m) { return m.id; }), got = {};
+    if (/^a-/.test(key || '')) need.push('attack');
+    var left = need.length;
+    need.forEach(function (mid) { load(mid, function (m) { got[mid] = m; left--; if (!left && current() === 'ex' && hashParts()[1] === key) draw(); }); });
+    function draw() {
+      var S = setOf(key);
+      if (!S) { note('Такой подборки нет', 'Открой «План» и выбери примеры оттуда.'); cb(false); return; }
+      var items = [], bad = 0;
+      ready.slice().sort(function (a, b) { return num(a) - num(b); }).forEach(function (r) {
+        var d = got[r.id], list = []; if (!d || !d.sections) return;
+        d.sections.forEach(function (s) { s.episodes.forEach(function (e) {
+          var ref = r.id + ':' + e.id;
+          if (S.refs ? S.refs.indexOf(ref) >= 0 : [].concat(e.rule || []).indexOf(key) >= 0) list.push({ e: e, r: r, ref: ref, tag: s.title });
+        }); });
+        list.sort(function (a, b) { return secs(a.e.video) - secs(b.e.video); });
+        items = items.concat(list);
+      });
+      items.forEach(function (x) { if (x.e.kind !== 'ok') bad++; });
+      view.textContent = '';
+      var sec = el('section', 'exs');
+      sec.appendChild(el('h2', '', S.title));
+      if (S.lead) sec.appendChild(el('p', '', S.lead));
+      if (S.theme) sec.appendChild(el('p', '', 'Эпизодов в журнале: ' + items.length + '. Ошибок: ' + bad + ', сыграно как надо: ' + (items.length - bad) + '. Это разобранные моменты, а не все случаи за матчи: полный счёт смотри в ' + (S.zone ? 'разделе «Зоны»' : '«Прогрессе»') + '.'));
+      if (S.theme || key === 'goals') {
+        var nav = el('nav', 'others'); nav.setAttribute('aria-label', 'Другие подборки');
+        (setOf('goals') ? ['goals'] : []).concat(Object.keys(B.themes || {})).forEach(function (k) {
+          var a = el('a', '', setOf(k).name); a.href = '#ex:' + k; a.dataset.side = '1'; if (k === key) a.setAttribute('aria-current', 'page'); nav.appendChild(a);
+        });
+        sec.appendChild(nav);
+      }
+      var ol = el('ol');
+      items.forEach(function (x) {
+        var e = x.e, li = el('li'), a = el('a', e.kind); a.href = '#ex:' + key + ':' + e.id;
+        var st = e.stills[0], tn = small(st), img = el('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; put(img, tn.n, tn.size);
+        a.appendChild(img);
+        var sp = el('span'); sp.appendChild(el('b', '', x.r.label + ', ' + e.clock)); sp.appendChild(document.createTextNode(tidy(e.title)));
+        if (!(S.near && S.near[x.ref])) sp.appendChild(el('em', '', e.kind === 'ok' ? 'так и надо' : 'ошибка'));
+        a.appendChild(sp); li.appendChild(a); ol.appendChild(li);
+      });
+      sec.appendChild(ol);
+      var part = el('section', 'part'); part.appendChild(el('h3', '', 'Разбор по порядку матчей'));
+      items.forEach(function (x, i) {
+        var ep = episode(x.e, false, x.tag, key), f = el('p', 'frm');
+        f.appendChild(el('b', '', x.r.label + ', ' + x.r.title.replace(/^Шальке\s+/, '')));
+        f.appendChild(el('span', '', S.name + ': ' + (i + 1) + ' из ' + items.length));
+        var full = el('a', '', 'Весь ' + x.r.label.toLowerCase()); full.href = '#' + x.ref; f.appendChild(full);
+        ep.insertBefore(f, ep.firstChild);
+        part.appendChild(ep);
+      });
+      var end = el('div', 'setend'); end.appendChild(el('span', '', 'Подборка закончилась, эпизодов: ' + items.length + '.')); part.appendChild(end);
+      sec.appendChild(part);
+      view.appendChild(sec);
+      eps = Array.prototype.slice.call(view.querySelectorAll('.ep')); step.hidden = !eps.length;
+      var onNow = sec.querySelector('.others [aria-current]'); if (onNow) onNow.parentNode.scrollLeft = onNow.offsetLeft - onNow.parentNode.offsetLeft - 16;
+      cb(true);
+    }
+  }
+  function allLinks(parent, themes) {
+    (themes || []).forEach(function (k) { if (!B.themes || !B.themes[k]) return; var a = el('a', 'allex', B.themes[k].all); a.href = '#ex:' + k; parent.appendChild(a); });
+  }
+
+  function epLink(x, cls) { var a = el('a', cls || '', x[0]); a.href = '#' + x[1]; return a; }
+  function renderPlan() {
+    var P = B.plan; view.textContent = '';
+    var cur = null; P.stages.forEach(function (st) { if (st.n === P.stage) cur = st; });
+    var total = P.stages.length;
+    var sec = el('section', 'splan');
+    var gl = el('p', 'goalline'); gl.appendChild(el('span', '', P.goal)); if (P.updated) gl.appendChild(el('span', '', cap(P.updated))); sec.appendChild(gl);
+    sec.appendChild(el('p', 'finding', P.finding));
+    if (P.finding_eps && P.finding_eps.length) {
+      var dg = el('details', 'goals'); dg.appendChild(el('summary', '', 'Показать эти голы'));
+      var gu = el('ul'); P.finding_eps.forEach(function (x) { var li = el('li'); li.appendChild(epLink([x[0], 'ex:goals:' + x[1].split(':')[1]])); gu.appendChild(li); });
+      dg.appendChild(gu); sec.appendChild(dg);
+    }
+    if (!cur) { view.appendChild(sec); eps = []; step.hidden = true; return; }
+    var h = el('h2'), hs = el('small', '', 'Этап ' + cur.n + ' из ' + total + '.');
+    if (P.updated) hs.appendChild(el('span', 'upd', ' ' + cap(P.updated) + '.'));
+    hs.appendChild(el('span', 'two', ' В матче ' + (cur.rules || []).length + ' правила.'));
+    h.appendChild(hs); h.appendChild(document.createTextNode(cur.title)); sec.appendChild(h);
+
+    var grid = el('div', 'pgrid');
+    var ol = el('ol', 'prules');
+    (cur.rules || []).forEach(function (r) {
+      var li = el('li'); li.id = 'rule-' + r.id;
+      li.appendChild(el('h3', '', r.title));
+      var k = el('div', 'k'); if (r.side) k.appendChild(el('span', 'side', r.side)); keys(k, r.keys || ''); li.appendChild(k);
+      if (r.text) li.appendChild(el('p', '', r.text));
+      if (r.themes) { var ax = el('div', 'ax'); allLinks(ax, r.themes); li.appendChild(ax); }
+      ol.appendChild(li);
+    });
+    grid.appendChild(ol);
+    var cols = el('div', 'pcols');
+    var drills = cur.drills || [], cards = [];
+    if (drills.length) {
+      var td = el('div', 'today'); td.appendChild(el('h3', '', 'Тренировка перед матчем'));
+      var tl = el('ol');
+      drills.forEach(function (d, i) {
+        var li = el('li'), b = el('button'); b.type = 'button';
+        b.appendChild(el('b', '', d.time || '')); b.appendChild(el('span', '', d.title));
+        b.addEventListener('click', function () { if (cards[i]) cards[i].scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
+        li.appendChild(b); tl.appendChild(li);
+      });
+      td.appendChild(tl); cols.appendChild(td);
+    }
+    if (cur.count && cur.count.length) {
+      var ct = el('div', 'count'); ct.appendChild(el('h3', '', cur.count_title || 'После матча запиши'));
+      var tb = el('table'), cc = cur.count_cols || ['цель', 'сейчас'];
+      var hr = el('tr'); var h0 = el('th'); h0.appendChild(el('span', 'vh', 'Что считать')); hr.appendChild(h0);
+      cc.forEach(function (x) { var th = el('th', '', x); th.scope = 'col'; hr.appendChild(th); });
+      var thd = el('thead'); thd.appendChild(hr); tb.appendChild(thd);
+      var tbd = el('tbody');
+      cur.count.forEach(function (c) {
+        var tr = el('tr'); var th = el('th', '', c[0]); th.scope = 'row'; tr.appendChild(th);
+        var aim = String(c[1]).split('|'), at = el('td', 'aim', aim[0]); if (aim[1]) at.appendChild(el('span', '', ' ' + aim[1])); tr.appendChild(at);
+        var now = el('td', c[3] === true ? 'met' : c[3] === false ? 'over' : '', c[2] == null || c[2] === '' ? '–' : c[2]);
+        if (c[3] === true) { now.appendChild(document.createTextNode(' ✓')); now.appendChild(el('span', 'vh', ' выполнено')); } else if (c[3] === false) now.appendChild(el('span', '', ' много'));
+        tr.appendChild(now); tbd.appendChild(tr);
+      });
+      tb.appendChild(tbd); ct.appendChild(tb);
+      ct.appendChild(el('small', '', 'Три матча подряд с такими числами, и этап пройден.')); cols.appendChild(ct);
+    }
+    grid.appendChild(cols); sec.appendChild(grid);
+    if (cur.rules && cur.rules.some(function (r) { return r.text; })) {
+      var mb = el('button', 'pmore', 'Пояснения и все примеры'); mb.type = 'button'; mb.setAttribute('aria-expanded', 'false');
+      mb.addEventListener('click', function () { var on = mb.getAttribute('aria-expanded') !== 'true'; mb.setAttribute('aria-expanded', String(on)); sec.classList.toggle('open', on); mb.textContent = on ? 'Скрыть пояснения' : 'Пояснения и все примеры'; });
+      sec.appendChild(mb);
+    }
+    if (cur.match) sec.appendChild(el('p', 'inmatch', cur.match));
+    if (cur.pass) sec.appendChild(el('p', 'passline', cur.pass));
+
+    if (drills.length) {
+      sec.appendChild(el('h3', 'block', 'Тренировки этапа'));
+      if (cur.session) sec.appendChild(el('p', 'passline', cur.session));
+      var dg2 = el('div', 'drills');
+      drills.forEach(function (d) {
+        var a = el('article', 'drill'); cards.push(a);
+        var meta = el('div', 'meta'); if (d.side) meta.appendChild(el('span', 'side', d.side)); meta.appendChild(el('span', '', d.time || '')); a.appendChild(meta);
+        a.appendChild(el('h4', '', d.title));
+        var dl2 = el('dl');
+        [['Что делать', d['do']], ['Где', d.where], ['На что смотреть', d.watch], ['Получилось, когда', d.done]].forEach(function (x) {
+          if (!x[1]) return; dl2.appendChild(el('dt', '', x[0])); dl2.appendChild(el('dd', '', x[1]));
+        });
+        a.appendChild(dl2);
+        if (d.menu) { var mp = el('p', 'menu'); mp.appendChild(document.createTextNode('В списке мини-игр: ')); mp.appendChild(el('b', '', d.menu)); mp.appendChild(document.createTextNode('. В твоём меню может называться иначе.')); a.appendChild(mp); }
+        if (d.ep) a.appendChild(epLink(d.ep));
+        if (d.unsure) a.appendChild(el('p', 'unsure', d.unsure));
+        dg2.appendChild(a);
+      });
+      sec.appendChild(dg2);
+    }
+    if (P.before && P.before.length) {
+      var bf = el('div', 'before'); bf.appendChild(el('h3', 'block', P.before_title || 'До первого занятия'));
+      var bu = el('ul'); P.before.forEach(function (x) { bu.appendChild(el('li', '', x)); }); bf.appendChild(bu); sec.appendChild(bf);
+    }
+    var rest = P.stages.filter(function (st) { return st.n > P.stage; });
+    if (rest.length) {
+      var q = el('details', 'queue'); q.appendChild(el('summary', '', 'Следующие этапы: ' + rest.map(function (st) { return st.title.toLowerCase(); }).join(', ')));
+      var qo = el('ol');
+      rest.forEach(function (st) {
+        var li = el('li'); li.appendChild(el('h4', '', 'Этап ' + st.n + '. ' + st.title));
+        [['Без мяча: ', st.off], ['С мячом: ', st.on], ['Пройден, когда: ', st.pass]].forEach(function (x) {
+          if (!x[1]) return; var p = el('p'); p.appendChild(el('em', '', x[0])); p.appendChild(document.createTextNode(x[1])); li.appendChild(p);
+        });
+        qo.appendChild(li);
+      });
+      q.appendChild(qo); sec.appendChild(q);
+    }
+    if (P.note) sec.appendChild(source('Откуда правила и числа', P.note));
+    view.appendChild(sec);
+    eps = []; step.hidden = true;
+  }
+
+  function renderProgress() {
+    var t = B.trend; view.textContent = '';
+    var sec = el('section', 'progress');
+    sec.appendChild(el('h2', '', t.title));
+    sec.appendChild(el('p', '', t.lead));
+    var seqs = [];
+    function rowEl(r) {
+      var li = el('li', r.kind || 'plain');
+      var h3 = el('h3', '', r.name);
+      if (r.exact === true) h3.appendChild(el('small', '', 'по нажатиям, точно'));
+      else if (r.exact === false) h3.appendChild(el('small', '', 'на глаз, примерно'));
+      li.appendChild(h3);
+      var seq = el('div', 'seq'); seqs.push(seq); seq.addEventListener('scroll', function () { cutMark(seq); }, { passive: true });
+      r.vals.forEach(function (v, i) {
+        var s = el('span'); s.appendChild(el('small', '', t.cols[i] || ''));
+        var none = v == null || v === '';
+        var b = el('b', none ? 'none' : '', none ? '–' : v); if (none) b.title = 'не считалось';
+        s.appendChild(b); seq.appendChild(s);
+      });
+      li.appendChild(seq);
+      var g = el('p', 'goal'); if (r.goal) g.appendChild(el('b', '', 'Цель: ' + r.goal)); if (r.met) g.appendChild(document.createTextNode(cap(r.met))); if (r.themes && B.themes) { g.appendChild(document.createElement('br')); allLinks(g, r.themes); } li.appendChild(g);
+      li.appendChild(el('strong', 'state', r.state || ''));
+      return li;
+    }
+    var staged = t.rows.some(function (r) { return r.stage != null; }) && B.plan;
+    if (!staged) {
+      var ul = el('ul', 'rows'); t.rows.forEach(function (r) { ul.appendChild(rowEl(r)); }); sec.appendChild(ul);
+    } else {
+      var box = el('div', 'stages');
+      B.plan.stages.forEach(function (st) {
+        var rows = t.rows.filter(function (r) { return r.stage === st.n; });
+        if (!rows.length) return;
+        var d = el('details', 'stage'); d.open = st.n === B.plan.stage;
+        var sm = el('summary', '', 'Этап ' + st.n + '. ' + st.title);
+        sm.appendChild(el('small', '', st.n === B.plan.stage ? 'в работе сейчас' : st.n < B.plan.stage ? 'пройден' : 'впереди'));
+        d.appendChild(sm);
+        var ul2 = el('ul', 'rows'); rows.forEach(function (r) { ul2.appendChild(rowEl(r)); }); d.appendChild(ul2);
+        d.addEventListener('toggle', function () { Array.prototype.forEach.call(d.querySelectorAll('.seq'), function (q) { q.scrollLeft = q.scrollWidth; }); });
+        box.appendChild(d);
+      });
+      var loose = t.rows.filter(function (r) { return r.stage == null; });
+      if (loose.length) { var ul3 = el('ul', 'rows'); loose.forEach(function (r) { ul3.appendChild(rowEl(r)); }); box.appendChild(ul3); }
+      sec.appendChild(box);
+    }
+    if (t.note) sec.appendChild(source('Как считались числа', t.note));
+    view.appendChild(sec);
+    function newest() { seqs.forEach(function (q) { q.scrollLeft = q.scrollWidth; }); }   // phones: the newest matches are the ones in view
+    newest(); window.onresize = newest;
+    eps = []; step.hidden = true;
+  }
+
+  /* Attack tab. A scheme is a top-down board: metres, own goal at y = 0, attack goes up the screen.
+     Each step shows where everyone stands before the action and the arrows of that action;
+     "Дальше" moves players and ball to where the action leaves them. */
+  var NS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, text) {
+    var e = document.createElementNS(NS, tag), k;
+    for (k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function pitchLines(X, Y) {
+    var g = sv('g', { 'class': 'lines' }), K = X(1) - X(0);
+    function rect(x0, y0, x1, y1) { g.appendChild(sv('rect', { x: X(x0), y: Y(y1), width: (x1 - x0) * K, height: (y1 - y0) * K })); }
+    rect(0, 0, 68, 105);
+    g.appendChild(sv('line', { x1: X(0), y1: Y(52.5), x2: X(68), y2: Y(52.5) }));
+    g.appendChild(sv('circle', { cx: X(34), cy: Y(52.5), r: 9.15 * K }));
+    g.appendChild(sv('circle', { cx: X(34), cy: Y(52.5), r: 4, 'class': 'dot' }));
+    rect(13.84, 0, 54.16, 16.5); rect(24.84, 0, 43.16, 5.5); rect(30.34, -2, 37.66, 0);
+    rect(13.84, 88.5, 54.16, 105); rect(24.84, 99.5, 43.16, 105); rect(30.34, 105, 37.66, 107);
+    g.appendChild(sv('circle', { cx: X(34), cy: Y(11), r: 4, 'class': 'dot' }));
+    g.appendChild(sv('circle', { cx: X(34), cy: Y(94), r: 4, 'class': 'dot' }));
+    g.appendChild(sv('path', { d: 'M' + X(26.69) + ' ' + Y(16.5) + ' A' + 9.15 * K + ' ' + 9.15 * K + ' 0 0 1 ' + X(41.31) + ' ' + Y(16.5) }));
+    g.appendChild(sv('path', { d: 'M' + X(26.69) + ' ' + Y(88.5) + ' A' + 9.15 * K + ' ' + 9.15 * K + ' 0 0 0 ' + X(41.31) + ' ' + Y(88.5) }));
+    return g;
+  }
+  function board(sc) {
+    var c = sc.crop, K = 10, W = (c[2] - c[0]) * K, H = (c[3] - c[1]) * K;
+    function X(x) { return (x - c[0]) * K; }
+    function Y(y) { return (c[3] - y) * K; }
+    var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': sc.alt, 'class': 'board', width: W, height: H });
+    svg.appendChild(sv('rect', { x: 0, y: 0, width: W, height: H, 'class': 'grass' }));
+    var i;
+    for (i = 1; i < 20; i += 2) svg.appendChild(sv('rect', { x: X(0), y: Y((i + 1) * 5.25), width: 68 * K, height: 5.25 * K, 'class': 'stripe' }));
+    svg.appendChild(pitchLines(X, Y));
+    var gActs = sv('g'), gPl = sv('g'), gTop = sv('g');
+    svg.appendChild(gActs); svg.appendChild(gPl);
+    var nodes = {}, id;
+    for (id in sc.players) {
+      var own = sc.players[id][0] === 'own', g = sv('g', { 'class': 'pl ' + (own ? 'own' : 'opp') });
+      g.appendChild(sv('circle', { r: own ? 23 : 17 }));
+      if (own) g.appendChild(sv('text', { y: 1 }, sc.players[id][1]));
+      nodes[id] = g;
+    }
+    // opponents under own players
+    for (id in nodes) if (sc.players[id][0] !== 'own') gPl.appendChild(nodes[id]);
+    for (id in nodes) if (sc.players[id][0] === 'own') gPl.appendChild(nodes[id]);
+    var ball = sv('circle', { r: 9, 'class': 'ball' }); gPl.appendChild(ball);
+    svg.appendChild(gTop);
+
+    // cumulative positions per step
+    var P = [], prev = {};
+    sc.steps.forEach(function (st) {
+      var cur = {}, k;
+      for (k in prev) cur[k] = prev[k];
+      for (k in st.pos) cur[k] = st.pos[k];
+      P.push(cur); prev = cur;
+    });
+    function pt(ref, pos) { var m = typeof ref === 'string' ? pos[ref] : ref; return [X(m[0]), Y(m[1])]; }
+    function isPl(ref) { return typeof ref === 'string'; }
+    function line(cls, a, b) { return sv('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], 'class': cls }); }
+    function chip(text, at, bad) {
+      var w = text.length * 13 + 18, g = sv('g', { 'class': 'chip' + (bad ? ' bad' : '') });
+      g.appendChild(sv('rect', { x: at[0] - w / 2, y: at[1] - 16, width: w, height: 32, rx: 5 }));
+      g.appendChild(sv('text', { x: at[0], y: at[1] + 1 }, text));
+      return g;
+    }
+    function draw(k) {
+      var pos = P[k], st = sc.steps[k], id;
+      for (id in nodes) { var q = pt(id, pos); nodes[id].style.transform = 'translate(' + q[0] + 'px,' + q[1] + 'px)'; }
+      var bq = pt(st.ball, pos);
+      ball.style.transform = 'translate(' + (bq[0] + (isPl(st.ball) ? 20 : 0)) + 'px,' + (bq[1] + (isPl(st.ball) ? 20 : 0)) + 'px)';
+      gActs.textContent = ''; gTop.textContent = '';
+      st.acts.forEach(function (a) {
+        if (a.t === 'zone') {
+          gActs.appendChild(sv('rect', { x: X(a.x), y: Y(a.y + a.h), width: a.w * K, height: a.h * K, rx: 12, 'class': 'zone' }));
+          if (a.label) gTop.appendChild(sv('text', { x: X(a.x + a.w / 2), y: Y(a.y + a.h) + 24, 'class': 'zone-t' }, a.label));
+          return;
+        }
+        var p0 = pt(a.from, pos), p1 = pt(a.to, pos);
+        var dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / L, uy = dy / L;
+        var s = [p0[0] + ux * (isPl(a.from) ? 28 : 0), p0[1] + uy * (isPl(a.from) ? 28 : 0)];
+        var e = [p1[0] - ux * (isPl(a.to) ? 30 : 0), p1[1] - uy * (isPl(a.to) ? 30 : 0)];
+        if (a.t === 'block') {
+          gActs.appendChild(line('a-block', s, e));
+          var cx = p0[0] + dx * a.at, cy = p0[1] + dy * a.at, r = 11;
+          ['cross-u', 'cross'].forEach(function (cl) {
+            gTop.appendChild(line(cl, [cx - r, cy - r], [cx + r, cy + r]));
+            gTop.appendChild(line(cl, [cx - r, cy + r], [cx + r, cy - r]));
+          });
+          return;
+        }
+        var hb = [e[0] - ux * 17, e[1] - uy * 17];
+        gActs.appendChild(line('under', s, hb));
+        gActs.appendChild(line('a-' + a.t, s, hb));
+        gActs.appendChild(sv('polygon', { points: e[0] + ',' + e[1] + ' ' + (hb[0] - uy * 10) + ',' + (hb[1] + ux * 10) + ' ' + (hb[0] + uy * 10) + ',' + (hb[1] - ux * 10), 'class': 'h-' + a.t }));
+        if (a.label) {
+          var sd = a.side || 1, mx = (s[0] + e[0]) / 2 - uy * 30 * sd, my = (s[1] + e[1]) / 2 + ux * 30 * sd;
+          var w = a.label.length * 13 + 18;
+          mx = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, mx)); my = Math.max(20, Math.min(H - 20, my));
+          gTop.appendChild(chip(a.label, [mx, my], a.t === 'bad'));
+        }
+      });
+    }
+    return { svg: svg, draw: draw };
+  }
+
+  function seenAt(x) { var c = /, (\d+):(\d+)/.exec(x[1]) || [0, 0, 0]; return num({ id: x[2].split(':')[0] }) * 1e5 + c[1] * 60 + +c[2]; }
+  function scheme(sc, n) {
+    var art = el('article', 'scheme'); art.id = 'sc-' + sc.id;
+    var head = el('div', 'scheme-head');
+    head.appendChild(el('span', 'n', String(n)));
+    head.appendChild(el('h3', '', sc.title));
+    head.appendChild(el('p', '', sc.when));
+    art.appendChild(head);
+
+    var box = el('div', 'board-box'), b = board(sc), fig = el('figure'); fig.style.margin = '0';
+    fig.appendChild(b.svg);
+    var capt = el('figcaption', 'vh', sc.alt); fig.appendChild(capt);
+    box.appendChild(fig);
+    var play = el('div', 'play');
+    var back = el('button', '', 'Назад'); back.type = 'button';
+    var out = el('output'); out.setAttribute('aria-live', 'polite');
+    var fwd = el('button', 'go', 'Дальше'); fwd.type = 'button';
+    play.appendChild(back); play.appendChild(out); play.appendChild(fwd); box.appendChild(play);
+    var now = el('div', 'now'), nowP = el('p'), nowK = el('div', 'k'); now.appendChild(nowP); now.appendChild(nowK); box.appendChild(now);
+    art.appendChild(box);
+
+    var side = el('div', 'scheme-side');
+    var ol = el('ol', 'moves'), items = [];
+    sc.steps.forEach(function (st, i) {
+      var li = el('li'), bt = el('button'); bt.type = 'button';
+      bt.appendChild(el('span', '', st.text));
+      if (st.keys) { var k = el('span', 'k'); keys(k, st.keys); bt.appendChild(k); }
+      bt.addEventListener('click', function () { set(i); });
+      li.appendChild(bt); ol.appendChild(li); items.push(li);
+    });
+    side.appendChild(ol);
+    if ((sc.seen && sc.seen.length) || sc.seen_note) {
+      var seen = el('div', 'seen'); seen.appendChild(el('strong', '', 'В твоих матчах'));
+      if (sc.seen_note) seen.appendChild(el('p', '', sc.seen_note));
+      var ul = el('ul');
+      (sc.seen || []).slice().sort(function (a, b) { return seenAt(a) - seenAt(b); }).forEach(function (x) {   // match order, like the set they open
+        // kind "near" = a close moment that is not this scheme itself: no verdict word in front
+        var li = el('li'), a = el('a', x[0], (x[0] === 'ok' ? 'Получилось. ' : x[0] === 'near' ? '' : 'Ошибка. ') + x[1]); a.href = '#ex:a-' + sc.id + ':' + x[2].split(':')[1];
+        li.appendChild(a); ul.appendChild(li);
+      });
+      if (ul.firstChild) seen.appendChild(ul);
+      side.appendChild(seen);
+    }
+    art.appendChild(side);
+
+    var cur = 0, last = sc.steps.length - 1;
+    function set(i) {
+      cur = Math.max(0, Math.min(last, i));
+      b.draw(cur);
+      var st = sc.steps[cur];
+      out.textContent = 'Шаг ' + (cur + 1) + ' из ' + (last + 1);
+      back.disabled = cur === 0;
+      fwd.textContent = cur === last ? 'Сначала' : 'Дальше';
+      nowP.textContent = st.text; nowK.textContent = ''; if (st.keys) keys(nowK, st.keys);
+      items.forEach(function (li, j) { if (j === cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    }
+    back.addEventListener('click', function () { set(cur - 1); });
+    fwd.addEventListener('click', function () { set(cur === last ? 0 : cur + 1); });
+    set(0);
+    return art;
+  }
+
+  function renderAttack(A) {
+    view.textContent = '';
+    var sec = el('section', 'attack');
+    sec.appendChild(el('h2', '', A.title));
+    foldPara(sec, 'lead', A.lead);
+    var dl = el('dl', 'facts');
+    A.facts.forEach(function (f) { var d = el('div'); d.appendChild(el('dt', '', f[0])); d.appendChild(el('dd', '', f[1])); dl.appendChild(d); });
+    sec.appendChild(dl);
+    var why = el('div', 'why'); why.appendChild(el('h3', '', A.why_title));
+    var wl = el('ul');
+    A.why.forEach(function (w) { var li = el('li'); li.appendChild(el('h4', '', w[0])); li.appendChild(el('p', '', w[1])); wl.appendChild(li); });
+    why.appendChild(wl); sec.appendChild(why);
+    var lg = el('div', 'blegend'); lg.setAttribute('aria-label', 'Как читать схемы');
+    A.legend.forEach(function (x) { var s = el('span'); s.appendChild(el('i', x[0])); s.appendChild(document.createTextNode(x[1])); lg.appendChild(s); });
+    sec.appendChild(lg);
+    A.schemes.forEach(function (sc, i) { sec.appendChild(scheme(sc, i + 1)); });
+    var plan = el('div', 'plan'); plan.appendChild(el('h3', '', A.plan_title)); plan.appendChild(el('p', '', A.plan)); sec.appendChild(plan);
+    if (A.note) sec.appendChild(source('Что здесь проверено', A.note));
+    view.appendChild(sec);
+    eps = []; step.hidden = true;
+  }
+
+  /* habits found across all matches: one card each, the mistake and the same situation played right side by side */
+  function renderZones(Z) {
+    view.textContent = '';
+    var sec = el('section', 'zones');
+    sec.appendChild(el('h2', '', Z.title)); foldPara(sec, 'lead', Z.lead);
+    var mb = el('div', 'zmain'); mb.appendChild(el('h3', '', Z.main.title));
+    var mk = el('div', 'k'); keys(mk, Z.main.keys); mb.appendChild(mk); mb.appendChild(el('p', '', Z.main.text)); sec.appendChild(mb);
+    Z.zones.forEach(function (z, i) {
+      var c = el('article', 'zone'), head = el('div', 'zone-head');
+      head.appendChild(el('span', 'n', String(i + 1))); head.appendChild(el('h3', '', z.title)); head.appendChild(el('p', '', z.stage)); c.appendChild(head);
+      var pics = el('div', 'zpics');
+      z.pics.forEach(function (p) {
+        var a = el('a', p.kind), im = el('img'); a.href = '#ex:' + z.id + ':' + p.ep.split(':')[1];
+        im.src = p.src; im.width = im.height = 520; im.alt = p.alt; im.decoding = 'async'; a.appendChild(im);
+        a.appendChild(el('b', '', p.kind === 'ok' ? 'Так и надо' : 'Ошибка')); a.appendChild(el('span', '', p.text)); pics.appendChild(a);
+      });
+      c.appendChild(pics);
+      var say = el('div', 'zsay'); say.appendChild(el('p', '', z.what));
+      var bars = el('div', 'zbars'); bars.appendChild(el('h4', '', z.measure));
+      z.rates.forEach(function (r, j) {
+        var b = el('div', j ? 'ok' : 'err'), t = el('p'); t.appendChild(el('span', '', r[0])); t.appendChild(el('b', '', r[1] + '%')); t.appendChild(el('small', '', r[2])); b.appendChild(t);
+        var tr = el('i'), fill = el('i'); fill.style.width = r[1] + '%'; tr.appendChild(fill); b.appendChild(tr); bars.appendChild(b);
+      });
+      say.appendChild(bars);
+      var ms = el('div', 'zms'); ms.appendChild(el('h4', '', 'Матчи, где так хуже: ' + z.worse.length + ' из ' + z.of.length));
+      var ul = el('ul'); z.of.forEach(function (n) { var on = z.worse.indexOf(n) >= 0, li = el('li', on ? 'on' : '', String(n)); if (on) li.appendChild(el('span', 'vh', ' хуже')); ul.appendChild(li); }); ms.appendChild(ul); say.appendChild(ms);
+      say.appendChild(el('p', 'extra', z.extra));
+      var todo = el('div', 'ztodo'); todo.appendChild(el('strong', '', 'Что делать')); todo.appendChild(el('p', '', z['do'])); var k = el('div', 'k'); keys(k, z.keys); todo.appendChild(k); say.appendChild(todo);
+      var all = el('a', 'zall', 'Все примеры: ' + z.eps[0] + ' ошибок, ' + z.eps[1] + ' удачных'); all.href = '#ex:' + z.id; say.appendChild(all);
+      c.appendChild(say); sec.appendChild(c);
+    });
+    var rest = el('div', 'zrest'); rest.appendChild(el('h3', '', Z.rest_title)); var rl2 = el('ul');
+    Z.rest.forEach(function (x) { var li = el('li'); li.appendChild(el('h4', '', x[0])); li.appendChild(el('p', '', x[1])); rl2.appendChild(li); }); rest.appendChild(rl2); sec.appendChild(rest);
+    sec.appendChild(source(Z.note_title, Z.note));
+    view.appendChild(sec);
+    eps = []; step.hidden = true;
+  }
+
+  function note(title, text) {
+    view.textContent = '';
+    var s = el('section', 'note'); s.appendChild(el('h2', '', title)); s.appendChild(el('p', '', text)); view.appendChild(s);
+    eps = []; step.hidden = true;
+  }
+
+  /* The way here: every link inside the page leaves a mark (address, scroll position, what was unfolded).
+     Going back to a marked address, by the button or by the browser, returns to that very place. */
+  var trail = [], fresh = null, shown = null, NAMES = { plan: 'План', zones: 'Зоны', progress: 'Прогресс', attack: 'Атака' };
+  var goback = document.getElementById('goback'), FOLD = 'details, [aria-expanded]';
+  function here() { return location.hash || '#' + views[0]; }
+  function isOpen(x) { return x.tagName === 'DETAILS' ? x.open : x.getAttribute('aria-expanded') === 'true'; }
+  function mark(to) {
+    var h = current(), p = hashParts(), name = NAMES[h] || (byId[h] ? byId[h].label : to.split(':')[1] === p[1] ? 'Список' : 'Подборка');
+    return { hash: here(), y: window.scrollY, name: name, folds: Array.prototype.map.call(view.querySelectorAll(FOLD), isOpen) };
+  }
+  view.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('a[href^="#"]'); if (!a || a.classList.contains('backto') || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+    var to = a.getAttribute('href');
+    if (to === here()) { ev.preventDefault(); land(hashParts(), true, null); return; }   // the same card again: the address does not change
+    fresh = to;
+    if (!a.dataset.side) trail.push(mark(to));   // a neighbour set replaces this one, the way back stays
+  });
+  bar.addEventListener('click', function (ev) { var a = ev.target.closest && ev.target.closest('a'); if (a && a !== goback) trail = []; });
+  msel.addEventListener('change', function () { trail = []; });
+  function land(parts, jump, back, again) {
+    var last = trail[trail.length - 1], end = view.querySelector('.setend');
+    goback.hidden = !last || !eps.length;
+    if (last) { goback.href = last.hash; goback.textContent = '← ' + last.name; goback.setAttribute('aria-label', 'Назад: ' + last.name); }
+    if (end) {
+      var old = end.querySelector('a'); if (old) old.remove();
+      if (last) { var bk = el('a', 'backto', '← Назад: ' + last.name); bk.href = last.hash; end.appendChild(bk); }
+    }
+    fitBar();
+    if (back) {
+      if (!again) Array.prototype.forEach.call(view.querySelectorAll(FOLD), function (x, i) { if (back.folds[i] != null && back.folds[i] !== isOpen(x)) { if (x.tagName === 'DETAILS') x.open = back.folds[i]; else x.click(); } });
+      window.scrollTo({ top: back.y, behavior: 'instant' });
+    } else {
+      var ep = parts[parts[0] === 'ex' ? 2 : 1], t = ep && document.getElementById('ep-' + ep.replace(/_/g, '-'));
+      if (t) t.scrollIntoView({ behavior: 'instant', block: 'start' });
+      else if (jump) view.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
+    if (eps.length) track();
+  }
+  function show(id, jump, parts, back) {
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs a, #secs a'), function (a) {
+      if (a.dataset.view === id) { a.setAttribute('aria-current', 'page'); }
+      else a.removeAttribute('aria-current');
+    });
+    var isMatch = !!byId[id], was = shown;
+    setTimeout(fitBar, 0);
+    msel.value = isMatch ? id : ''; mselbox.classList.toggle('on', isMatch);
+    shown = null;
+    function done() { land(parts, jump, back); }
+    function render(m) { if (m.kind === 'attack') renderAttack(m); else if (m.kind === 'zones') renderZones(m); else renderMatch(m); }
+    if (id === 'progress') { renderProgress(); done(); return; }
+    if (id === 'plan' && B.plan) { renderPlan(); done(); return; }
+    if (id === 'ex') {
+      if (was === parts[1]) { shown = was; land(parts, jump, back, true); return; }   // this set is on screen already: only move
+      if (jump) view.scrollIntoView({ behavior: 'instant', block: 'start' });
+      renderSet(parts[1], function (ok) { shown = ok ? parts[1] : null; land(hashParts(), jump, back); });
+      return;
+    }
+    if (J.matches[id]) { render(J.matches[id]); done(); return; }
+    note('Загружаю', 'Секунду.');
+    load(id, function (m) {
+      if (!m) { note('Страница не загрузилась', 'Обнови страницу. Если не помогло, напиши мне в проекте.'); return; }
+      if (current() === id) { render(m); done(); }
+    });
+  }
+  function hashParts() { return (location.hash || '').slice(1).split(':'); }
+  function current() {
+    var h = hashParts()[0];
+    return views.indexOf(h) >= 0 ? h : views[0];
+  }
+  window.addEventListener('hashchange', function () {
+    var h = here(), back = null, i = trail.length;
+    if (fresh !== h) { do i--; while (i >= 0 && trail[i].hash !== h); back = trail[i] || null; trail.length = Math.max(i, 0); }
+    fresh = null;
+    show(current(), true, hashParts(), back);
+  });
+  show(current(), false, hashParts(), null);
+  window.addEventListener('resize', fitBar);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBar);
+})();
+</script>
+</body>
+</html>
